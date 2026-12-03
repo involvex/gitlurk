@@ -4,11 +4,12 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Now
 
-- [ ] Per-file history
+- [ ] Branch cleanup (merged/stale)
 
 ## Later
 
-- [ ] Remaining v0.2.0 rows in `suggestions.md` (branch cleanup, plugin commands, workflow YAML viewer, CI-failure notifications)
+- [ ] Remaining v0.2.0 rows in `suggestions.md` (plugin commands, workflow YAML viewer, CI-failure notifications)
+- [ ] Share per-file history: free announcement draft in SHARE.md
 - [ ] Microsoft Store EXE/MSI submission (privacy policy, age rating, screenshots; MSI from releases; hide/disable self-updater for Store build if certification requires)
 - [ ] Share History Load older: free announcement draft in SHARE.md
 - [ ] Share PR suggested changes: free announcement draft in SHARE.md
@@ -25,6 +26,7 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Done
 
+- [x] #44 Per-file history — `git:log`/`git:show` `file` pathspec; Overview/Changes context menu → History filter
 - [x] #42 Fixup commits — `git:commit-fixup` + History Fixup + Changes fixup target picker
 - [x] All-in-one install scripts + extension Settings link + release zip upload + history/status/refresh perf
 - [x] #37 Per-repo notification preferences — mute per repo in Settings + sidebar; gates fetch OS notify and matching GitHub threads

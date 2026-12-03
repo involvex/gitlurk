@@ -25,7 +25,7 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 | 33  | External diff/merge tool presets — ✅ DONE  | S      | Settings → Tools presets write git config via `dev:git-config-set`; may enable matching ExternalTool                              | Keeps shell:run-tool `{path}` allowlist; git uses `$LOCAL`  |
 | 37  | Per-repo notification preferences — ✅ DONE | S      | `RepoEntry.notificationsEnabled` + Settings list + sidebar mute; gates fetch `maybeNotify` and muted GitHub threads               | Needs cached `githubFullName` for GH thread mute            |
 | 42  | Fixup commits — ✅ DONE                     | S      | `git:commit-fixup` + History Fixup + Changes target picker                                                                        | Needs staged changes; autosquash is still manual            |
-| 44  | Per-file history                            | S      | `git:log` has `range?` but no path; `GitService::log` builds args                                                                 | Add `path` param and push `-- <file>` as separate arg       |
+| 44  | Per-file history — ✅ DONE                  | S      | `git:log`/`git:show` take `file?`; History banner + Overview/Changes "View file history"                                          | Relative path only; graph lanes may be sparse               |
 | 45  | Branch cleanup (merged/stale)               | S      | `git:branch-list`, `ConfirmDialog`, generic `GitService::exec`                                                                    | Add delete/merged-branches channels; protect current branch |
 | 52  | Plugin-contributed commands                 | S–M    | Plugin manifest/SDK declare `contributes.commands`; Rust `plugin_host.rs` ignores them and invoke is hardcoded                    | Extend manifest parsing + command listing + palette wiring  |
 | 10  | Workflow YAML viewer + run filters          | S–M    | `fs:list-dir`/`fs:read-file` can read `.github/workflows/*.yml`; `GhRunWatchDialog` tabs exist                                    | Add workflow/status filter UI and file viewer tab           |
@@ -613,11 +613,13 @@ Amend last commit (reuse or replace message), create fixup commits targeting rec
 
 `git blame` gutter view per file, click a line's commit to open it in history.
 
-### 44. Per-file History — ❌ NOT STARTED
+### 44. Per-file History — ✅ DONE
 
 **Priority: Medium** | **Complexity: Low**
 
 Log filtered to a single file, launched from explorer/changes view.
+
+> **Have:** `git:log` / `git:show` optional `file` pathspec; `dispatcher.openFileHistory` / `clearFileHistory`; Overview + Changes context menu **View file history**; History banner with clear.
 
 ### 45. Branch Cleanup — ❌ NOT STARTED
 

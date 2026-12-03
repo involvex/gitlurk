@@ -142,10 +142,15 @@ export function OverviewView() {
 
   const fileMenuItems = useMemo<ContextMenuItem[]>(() => {
     const toolItems = menuItemsForTools(externalTools, 'file');
-    const items: ContextMenuItem[] = [
+    const isFile = treeMenu?.data?.kind === 'file';
+    const items: ContextMenuItem[] = [];
+    if (isFile) {
+      items.push({ id: 'history', label: 'View file history' });
+    }
+    items.push(
       { id: 'explorer', label: 'Open in Explorer' },
       { id: 'terminal', label: 'Open in Terminal' },
-    ];
+    );
     if (toolItems.length > 0) {
       items.push({ id: 'sep-tools', label: '', separator: true });
       items.push(...toolItems);
@@ -155,7 +160,7 @@ export function OverviewView() {
       { id: 'copy-path', label: 'Copy Path' },
     );
     return items;
-  }, [externalTools]);
+  }, [externalTools, treeMenu?.data?.kind]);
 
   useEffect(() => {
     if (!activeRepoPath) return;
@@ -353,7 +358,11 @@ export function OverviewView() {
         items={fileMenuItems}
         onSelect={(id, entry) => {
           const absolute = joinRepoPath(activeRepoPath, entry.path);
-          if (id === 'explorer') {
+          if (id === 'history') {
+            if (entry.kind === 'file') {
+              dispatcher.openFileHistory(entry.path);
+            }
+          } else if (id === 'explorer') {
             void dispatcher.revealInExplorer(absolute);
           } else if (id === 'terminal') {
             void dispatcher.openTerminalAt(absolute);

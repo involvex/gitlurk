@@ -90,6 +90,8 @@ export interface GitOpsSlice {
   commitLogLimit: number;
   commitLogHasMore: boolean;
   commitLogLoading: boolean;
+  /** Relative repo path when History is filtered to one file; null = full history. */
+  commitLogFile: string | null;
   selectedCommitSha: string | null;
   commitDiff: FileDiff | null;
   commitDiffLoading: boolean;
@@ -131,6 +133,7 @@ export interface GitOpsSlice {
   setCommitLogLimit: (commitLogLimit: number) => void;
   setCommitLogHasMore: (commitLogHasMore: boolean) => void;
   setCommitLogLoading: (commitLogLoading: boolean) => void;
+  setCommitLogFile: (commitLogFile: string | null) => void;
   setSelectedCommitSha: (sha: string | null) => void;
   setCommitDiff: (diff: FileDiff | null) => void;
   setCommitDiffLoading: (commitDiffLoading: boolean) => void;
@@ -176,6 +179,7 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
   commitLogLimit: 80,
   commitLogHasMore: false,
   commitLogLoading: false,
+  commitLogFile: null,
   selectedCommitSha: null,
   commitDiff: null,
   commitDiffLoading: false,
@@ -234,6 +238,7 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
   setCommitLogLimit: (commitLogLimit) => set({ commitLogLimit }),
   setCommitLogHasMore: (commitLogHasMore) => set({ commitLogHasMore }),
   setCommitLogLoading: (commitLogLoading) => set({ commitLogLoading }),
+  setCommitLogFile: (commitLogFile) => set({ commitLogFile }),
   setSelectedCommitSha: (selectedCommitSha) => set({ selectedCommitSha }),
   setCommitDiff: (commitDiff) => set({ commitDiff }),
   setCommitDiffLoading: (commitDiffLoading) => set({ commitDiffLoading }),

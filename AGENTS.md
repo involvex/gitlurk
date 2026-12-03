@@ -334,3 +334,4 @@ See [ROADMAP.md](ROADMAP.md) (`## Now` is the next shippable item). Feature back
 - All-in-one install: `scripts/install.ps1` / `scripts/install.sh` (desktop MSI, optional `-Cli`/`--cli`, `-Extension`/`--extension`); release workflow uploads stable `gitlurk-extension.zip`.
 - History list window-renders ~40+overscan rows; `layoutCommitGraph` still runs on the full loaded prefix. `git status` uses one `-b --porcelain` call.
 - Fixup commits use `git commit --fixup=<sha>` via `git:commit-fixup` (staged index required); UI in History and Changes.
+- Per-file history: `git:log`/`git:show` optional `file` (repo-relative); store `commitLogFile`; open via Overview/Changes context menu.

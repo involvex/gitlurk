@@ -287,11 +287,15 @@ pub fn git_log(
     path: String,
     limit: Option<u32>,
     range: Option<String>,
+    file: Option<String>,
 ) -> Result<serde_json::Value, String> {
     let dir = validate_repo_path(&path)?;
-    let entries = state
-        .git
-        .log(&dir, limit.unwrap_or(50), range.as_deref())?;
+    let entries = state.git.log(
+        &dir,
+        limit.unwrap_or(50),
+        range.as_deref(),
+        file.as_deref(),
+    )?;
     Ok(serde_json::json!({ "entries": entries }))
 }
 
@@ -300,9 +304,10 @@ pub fn git_show(
     state: State<'_, AppState>,
     path: String,
     sha: String,
+    file: Option<String>,
 ) -> Result<serde_json::Value, String> {
     let dir = validate_repo_path(&path)?;
-    let result = state.git.show_commit(&dir, &sha)?;
+    let result = state.git.show_commit(&dir, &sha, file.as_deref())?;
     Ok(serde_json::json!({
         "patch": result.patch,
         "isBinary": result.is_binary,

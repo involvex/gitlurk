@@ -16,6 +16,7 @@ export function HistoryPanel() {
   const commitLog = useAppStore((s) => s.commitLog);
   const commitLogHasMore = useAppStore((s) => s.commitLogHasMore);
   const commitLogLoading = useAppStore((s) => s.commitLogLoading);
+  const commitLogFile = useAppStore((s) => s.commitLogFile);
   const selectedCommitSha = useAppStore((s) => s.selectedCommitSha);
   const commitDiff = useAppStore((s) => s.commitDiff);
   const commitDiffLoading = useAppStore((s) => s.commitDiffLoading);
@@ -44,6 +45,12 @@ export function HistoryPanel() {
       void dispatcher.refreshCommitLog();
     }
   }, [activeRepoPath]);
+
+  useEffect(() => {
+    setScrollTop(0);
+    const el = listRef.current;
+    if (el) el.scrollTop = 0;
+  }, [commitLogFile]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -115,7 +122,23 @@ export function HistoryPanel() {
     <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
       <header className="border-b border-border px-6 py-4">
         <h2 className="text-lg font-semibold">History</h2>
-        <p className="text-xs text-muted">Recent commits on this branch</p>
+        {commitLogFile ? (
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <p className="text-xs text-muted">
+              Commits touching{' '}
+              <span className="font-mono text-foreground">{commitLogFile}</span>
+            </p>
+            <button
+              type="button"
+              onClick={() => dispatcher.clearFileHistory()}
+              className="rounded border border-border px-2 py-0.5 text-[10px] hover:bg-surface-elevated"
+            >
+              Clear file filter
+            </button>
+          </div>
+        ) : (
+          <p className="text-xs text-muted">Recent commits on this branch</p>
+        )}
       </header>
       <div className="flex min-h-0 flex-1">
         <div className="flex w-80 shrink-0 flex-col border-r border-border">
