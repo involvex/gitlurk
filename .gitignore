@@ -1,6 +1,7 @@
 node_modules/
 dist/
 target/
+packages/app/src-tauri/target-*/
 *.tsbuildinfo
 *.log
 .DS_Store

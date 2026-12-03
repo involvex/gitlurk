@@ -41,6 +41,14 @@ await $`powershell -NoProfile -Command Compress-Archive -Path '${join(stagingDir
 rmSync(stagingDir, { recursive: true, force: true });
 console.log(`Packed ${zipPath}`);
 
+const zipOnly =
+  process.argv.includes('--zip-only') ||
+  process.env.GITLURK_PACK_ZIP_ONLY === '1';
+if (zipOnly) {
+  console.log('Skipping CRX (--zip-only / GITLURK_PACK_ZIP_ONLY)');
+  process.exit(0);
+}
+
 console.log('Packing CRX with @involvex/ext-cli...');
 rmSync(crxPath, { force: true });
 await $`bunx @involvex/ext-cli pack . --output gitlurk.crx`.cwd(root);

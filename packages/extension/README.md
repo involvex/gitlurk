@@ -47,6 +47,20 @@ bunx @involvex/ext-cli pack . --output gitlurk.crx
 
 `key.pem` is created/reused next to the extension for a stable extension ID — keep it private (gitignored).
 
+## Install from a release (recommended)
+
+From the repo root (or any checkout that has `scripts/`):
+
+```powershell
+pwsh -File scripts/install.ps1 -Extension
+```
+
+```bash
+bash scripts/install.sh --extension
+```
+
+This downloads `gitlurk-extension.zip` from the latest GitHub Release, unpacks it under `%LOCALAPPDATA%\GitLurk\extension` (or `~/.gitlurk/extension`), and prints Load unpacked steps. In the desktop app, Settings → General also links to the same zip.
+
 ## Load unpacked (Edge / Chrome)
 
 1. Open `edge://extensions` or `chrome://extensions`.

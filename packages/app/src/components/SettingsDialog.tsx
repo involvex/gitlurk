@@ -628,6 +628,36 @@ export function SettingsDialog() {
             </div>
 
             <div className="rounded-md border border-border p-3">
+              <p className="text-sm font-medium">Browser extension</p>
+              <p className="mt-0.5 text-xs text-muted">
+                Adds <strong>Open with GitLurk Desktop</strong> to GitHub&apos;s
+                Code → Local menu (Chrome / Edge).
+              </p>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void ipcInvoke('shell:open-external', {
+                      url: 'https://github.com/involvex/gitlurk/releases/latest/download/gitlurk-extension.zip',
+                    });
+                  }}
+                  className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-surface-elevated"
+                >
+                  Download extension zip
+                </button>
+              </div>
+              <p className="mt-2 text-xs text-muted">
+                Unzip, then Developer mode → Load unpacked in{' '}
+                <code className="text-[10px]">edge://extensions</code> or{' '}
+                <code className="text-[10px]">chrome://extensions</code>. Or run{' '}
+                <code className="text-[10px]">
+                  pwsh -File scripts/install.ps1 -Extension
+                </code>
+                .
+              </p>
+            </div>
+
+            <div className="rounded-md border border-border p-3">
               <p className="text-sm font-medium">Backup &amp; restore</p>
               <p className="mt-0.5 text-xs text-muted">
                 Export settings and your repository list to a JSON file, or
