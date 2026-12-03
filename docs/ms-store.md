@@ -36,13 +36,13 @@ Stable URLs (after Pages is enabled: Settings → Pages → Source: **GitHub
 Actions**, then run **Deploy GitHub Pages** for tag `v0.1.11` or cut a new
 `v*` release):
 
-| Asset | URL |
-| --- | --- |
-| Package (latest MSI) | `https://involvex.github.io/gitlurk/installers/latest.msi` |
-| Package (v0.1.11) | `https://involvex.github.io/gitlurk/installers/GitLurk.Desktop_0.1.11_x64_en-US.msi` |
-| License terms | `https://involvex.github.io/gitlurk/LICENSE.txt` |
-| Privacy policy | `https://involvex.github.io/gitlurk/privacy/` |
-| Store paste helper | `https://involvex.github.io/gitlurk/store/` |
+| Asset                | URL                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| Package (latest MSI) | `https://involvex.github.io/gitlurk/installers/latest.msi`                           |
+| Package (v0.1.11)    | `https://involvex.github.io/gitlurk/installers/GitLurk.Desktop_0.1.11_x64_en-US.msi` |
+| License terms        | `https://involvex.github.io/gitlurk/LICENSE.txt`                                     |
+| Privacy policy       | `https://involvex.github.io/gitlurk/privacy/`                                        |
+| Store paste helper   | `https://involvex.github.io/gitlurk/store/`                                          |
 
 Prefer a **Store-build** MSI when you have one hosted there; until then the
 release MSI on Pages is fine for the package URL field. Optional alternate
@@ -57,21 +57,21 @@ Use these values; adjust only if your listing identity differs.
 
 ### Store listing
 
-| Field | Put this |
-| --- | --- |
-| **Product name** | `GitLurk Desktop` (not “GitHub”) |
-| **Description** (full) | See “Full description” below |
-| **What’s new in this version** | User-facing bullets for **this** Store build — not raw `feat(app):` commits. See sample below |
-| **Product features** | One feature per line (see below) |
-| **Screenshots** | Desktop screenshots of GitLurk UI (History / Changes / PRs). Avoid secrets |
-| **Store logos / 1:1 box art** | App icon (green branch mark is fine if that is your brand mark) |
-| **Short description** | `Windows-focused Git client with PRs, CI, notifications, AI commits, and a terminal.` (keep under Store char limit; do not paste the long README sentence twice) |
-| **Additional search terms / Keywords** | Prefer: `git`, `git client`, `gitlurk`, `pull request`, `github actions`, `windows git`. Avoid trademark-heavy terms like `github desktop` if certification flags them |
-| **Copyright / Developed by** | `© 2026 involvex` (or your legal publisher name) |
-| **Applicable license terms** (**required**) | `https://involvex.github.io/gitlurk/LICENSE.txt` (MIT; do **not** use a github.com blob/HTML URL) |
-| **Privacy policy URL** | `https://involvex.github.io/gitlurk/privacy/` (source: `docs/privacy.md`) |
-| **Support / contact** | `https://github.com/involvex/gitlurk/issues` |
-| **Website** (if asked) | `https://involvex.github.io/gitlurk/` or `https://github.com/involvex/gitlurk` |
+| Field                                       | Put this                                                                                                                                                               |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Product name**                            | `GitLurk Desktop` (not “GitHub”)                                                                                                                                       |
+| **Description** (full)                      | See “Full description” below                                                                                                                                           |
+| **What’s new in this version**              | User-facing bullets for **this** Store build — not raw `feat(app):` commits. See sample below                                                                          |
+| **Product features**                        | One feature per line (see below)                                                                                                                                       |
+| **Screenshots**                             | Desktop screenshots of GitLurk UI (History / Changes / PRs). Avoid secrets                                                                                             |
+| **Store logos / 1:1 box art**               | App icon (green branch mark is fine if that is your brand mark)                                                                                                        |
+| **Short description**                       | `Windows-focused Git client with PRs, CI, notifications, AI commits, and a terminal.` (keep under Store char limit; do not paste the long README sentence twice)       |
+| **Additional search terms / Keywords**      | Prefer: `git`, `git client`, `gitlurk`, `pull request`, `github actions`, `windows git`. Avoid trademark-heavy terms like `github desktop` if certification flags them |
+| **Copyright / Developed by**                | `© 2026 involvex` (or your legal publisher name)                                                                                                                       |
+| **Applicable license terms** (**required**) | `https://involvex.github.io/gitlurk/LICENSE.txt` (MIT; do **not** use a github.com blob/HTML URL)                                                                      |
+| **Privacy policy URL**                      | `https://involvex.github.io/gitlurk/privacy/` (source: `docs/privacy.md`)                                                                                              |
+| **Support / contact**                       | `https://github.com/involvex/gitlurk/issues`                                                                                                                           |
+| **Website** (if asked)                      | `https://involvex.github.io/gitlurk/` or `https://github.com/involvex/gitlurk`                                                                                         |
 
 #### Full description (paste)
 
@@ -115,24 +115,24 @@ Embedded terminal and command palette
 
 ### Packages page
 
-| Field | Put this |
-| --- | --- |
-| **App type** | **MSI** (preferred over EXE / NSIS setup) |
-| **Package URL** | `https://involvex.github.io/gitlurk/installers/latest.msi` (or the versioned `…/installers/GitLurk.Desktop_<ver>_x64_en-US.msi`). Do **not** use `github.com/.../releases/download/...` |
-| **Architecture** | **x64** (required — select it) |
-| **Installer runs in silent mode…** | For MSI: leave unchecked unless you document silent install; Store MSI installs are typically handled via `msiexec`. If Partner Center insists on silent EXE semantics, switch package type carefully |
-| **Languages** | English (`en-US`) matches the MSI `en-US` build |
-| **Installer handling / return codes** | Optional for MSI. If required for EXE, map common NSIS/MSI codes (0 success, 1602 cancel, 1638 already installed, etc.) per Microsoft’s EXE guidance |
+| Field                                 | Put this                                                                                                                                                                                              |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **App type**                          | **MSI** (preferred over EXE / NSIS setup)                                                                                                                                                             |
+| **Package URL**                       | `https://involvex.github.io/gitlurk/installers/latest.msi` (or the versioned `…/installers/GitLurk.Desktop_<ver>_x64_en-US.msi`). Do **not** use `github.com/.../releases/download/...`               |
+| **Architecture**                      | **x64** (required — select it)                                                                                                                                                                        |
+| **Installer runs in silent mode…**    | For MSI: leave unchecked unless you document silent install; Store MSI installs are typically handled via `msiexec`. If Partner Center insists on silent EXE semantics, switch package type carefully |
+| **Languages**                         | English (`en-US`) matches the MSI `en-US` build                                                                                                                                                       |
+| **Installer handling / return codes** | Optional for MSI. If required for EXE, map common NSIS/MSI codes (0 success, 1602 cancel, 1638 already installed, etc.) per Microsoft’s EXE guidance                                                  |
 
 ### Properties / age ratings / hardware
 
-| Field | Put this |
-| --- | --- |
-| **Category** | Developer tools |
-| **Age ratings** | Complete the IARC questionnaire (no violence / gambling / etc. for this app) |
-| **Minimum hardware** | PC; Windows 10 version 1809 or later; x64; ~200 MB free disk (adjust after measuring MSI) |
-| **Recommended hardware** | Same as minimum; display ≥ 1280×720 |
-| **System capabilities / declarations** | Internet client (GitHub / optional AI); uses local filesystem for repos you open |
+| Field                                  | Put this                                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **Category**                           | Developer tools                                                                           |
+| **Age ratings**                        | Complete the IARC questionnaire (no violence / gambling / etc. for this app)              |
+| **Minimum hardware**                   | PC; Windows 10 version 1809 or later; x64; ~200 MB free disk (adjust after measuring MSI) |
+| **Recommended hardware**               | Same as minimum; display ≥ 1280×720                                                       |
+| **System capabilities / declarations** | Internet client (GitHub / optional AI); uses local filesystem for repos you open          |
 
 ## Partner Center checklist
 
