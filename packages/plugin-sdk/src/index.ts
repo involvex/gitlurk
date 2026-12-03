@@ -9,6 +9,15 @@ export interface GitStatus {
   untracked: string[];
 }
 
+export interface PluginCommandContribution {
+  id: string;
+  title: string;
+}
+
+export interface PluginManifestContributes {
+  commands?: PluginCommandContribution[];
+}
+
 export interface GitLurkPluginApi {
   git: {
     status(repoPath: string): Promise<GitStatus>;

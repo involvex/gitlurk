@@ -107,10 +107,22 @@ pub fn plugins_list_installed(state: State<'_, AppState>) -> Result<serde_json::
             continue;
         }
         let manifest = load_manifest(&entry.path())?;
+        let commands: Vec<serde_json::Value> = manifest
+            .contributes
+            .commands
+            .iter()
+            .map(|command| {
+                serde_json::json!({
+                    "id": command.id,
+                    "title": command.title,
+                })
+            })
+            .collect();
         plugins.push(serde_json::json!({
             "id": manifest.id,
             "name": manifest.name,
             "version": manifest.version,
+            "commands": commands,
         }));
     }
 

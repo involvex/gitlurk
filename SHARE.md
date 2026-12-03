@@ -32,6 +32,8 @@ Right-click a file in Overview or Changes → **View file history** to open Hist
 
 Branch panel **Clean up branches…** lists locals merged into HEAD or whose upstream is gone (current / main / master stay protected) and deletes the ones you select.
 
+Installed plugins contribute commands from their manifest: run them from the Plugins panel or the command palette **Plugins** group (example: **Say Hello**).
+
 All-in-one install: `pwsh -File scripts/install.ps1 -All` (or `bash scripts/install.sh --all`) installs the desktop app plus optional CLI and browser extension; Settings → General also links the extension zip. Try it in the latest build: https://github.com/involvex/gitlurk
 
 ## Free channels (pick one)

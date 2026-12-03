@@ -27,7 +27,7 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 | 42  | Fixup commits — ✅ DONE                     | S      | `git:commit-fixup` + History Fixup + Changes target picker                                                                        | Needs staged changes; autosquash is still manual           |
 | 44  | Per-file history — ✅ DONE                  | S      | `git:log`/`git:show` take `file?`; History banner + Overview/Changes "View file history"                                          | Relative path only; graph lanes may be sparse              |
 | 45  | Branch cleanup (merged/stale) — ✅ DONE     | S      | `git:branch-cleanup-candidates` + `git:branch-delete`; Branch panel cleanup UI                                                    | Protects current/main/master; stale uses `-D`              |
-| 52  | Plugin-contributed commands                 | S–M    | Plugin manifest/SDK declare `contributes.commands`; Rust `plugin_host.rs` ignores them and invoke is hardcoded                    | Extend manifest parsing + command listing + palette wiring |
+| 52  | Plugin-contributed commands — ✅ DONE       | S–M    | Host validates `contributes.commands`; list-installed returns them; Plugins panel + palette invoke by method id                   | Example plugin reads JSON stdin; Bun required on PATH      |
 | 10  | Workflow YAML viewer + run filters          | S–M    | `fs:list-dir`/`fs:read-file` can read `.github/workflows/*.yml`; `GhRunWatchDialog` tabs exist                                    | Add workflow/status filter UI and file viewer tab          |
 | —   | CI-failure desktop notifications _(new)_    | S      | Existing 60s notification polling + `sendNotification` in dispatcher; CI run data already fetched                                 | Detect new failed runs; no new Rust command required       |
 
@@ -672,14 +672,16 @@ Clicking an OS notification or tray item focuses the relevant run/PR/repo (exten
 > **Have:** In-app Discover notification clicks for PullRequest subjects focus the matching local repo and open `PrDetailView` (`dispatcher.openNotification` + `parseGitHubPullUrl`). Tray still opens the notifications tab.
 > **Missing:** OS desktop notification click → deep link; tray item → specific PR/run.
 
-### 52. Plugin-contributed Commands — 🟡 PARTIAL
+### 52. Plugin-contributed Commands — ✅ DONE
 
 **Priority: Low** | **Complexity: Medium**
 
 Plugins register entries into the Command Palette via manifest declarations.
 
-> **Have:** plugin manifest/SDK declare `contributes.commands` and plugin command registration in the SDK surface.
-> **Missing:** Rust plugin host/dispatcher/palette wiring is incomplete (host ignores contributed commands; invoke path is hardcoded).
+> Implemented: Rust `plugin_host` validates invoke methods against `contributes.commands`,
+> `plugins:list-installed` returns command ids/titles, Plugins panel + command palette
+> (`Plugins` group) call `plugins:invoke` with the selected method, and `example-hello`
+> speaks the stdin JSON request / stdout JSON response protocol.
 
 ### 53. Commit Revert + Copy SHA — ✅ DONE
 
