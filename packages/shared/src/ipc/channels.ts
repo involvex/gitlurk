@@ -429,7 +429,12 @@ export interface IpcResponses {
     }>;
   };
   'plugins:list-installed': {
-    plugins: Array<{ id: string; name: string; version: string }>;
+    plugins: Array<{
+      id: string;
+      name: string;
+      version: string;
+      commands: Array<{ id: string; title: string }>;
+    }>;
   };
   'plugins:install': { id: string; path: string };
   'plugins:invoke': { result: string };

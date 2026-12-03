@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toolsForTarget } from '@gitlurk/shared';
 import { dispatcher } from '../dispatcher';
+import { ipcInvoke } from '../ipc/client';
 import { joinRepoPath } from '../lib/paths';
 import { collectRepoFilePaths, scoreFilePath } from '../lib/repo-file-index';
 import { useAppStore } from '../stores';
@@ -12,6 +13,13 @@ interface CommandItem {
   keywords?: string;
   scoreBoost?: number;
   run: () => void | Promise<void>;
+}
+
+interface PluginPaletteCommand {
+  pluginId: string;
+  pluginName: string;
+  commandId: string;
+  title: string;
 }
 
 const MAX_FILE_RESULTS = 40;
@@ -53,6 +61,9 @@ export function CommandPalette() {
   const [repoFiles, setRepoFiles] = useState<string[]>([]);
   const [filesLoading, setFilesLoading] = useState(false);
   const [filesForRepo, setFilesForRepo] = useState<string | null>(null);
+  const [pluginCommands, setPluginCommands] = useState<PluginPaletteCommand[]>(
+    [],
+  );
   const inputRef = useRef<HTMLInputElement>(null);
 
   if (show !== wasOpen) {
@@ -60,8 +71,37 @@ export function CommandPalette() {
     if (show) {
       setQuery('');
       setActiveIndex(0);
+      setPluginCommands([]);
     }
   }
+
+  useEffect(() => {
+    if (!show) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { plugins } = await ipcInvoke('plugins:list-installed', {});
+        if (cancelled) return;
+        const next: PluginPaletteCommand[] = [];
+        for (const plugin of plugins) {
+          for (const command of plugin.commands ?? []) {
+            next.push({
+              pluginId: plugin.id,
+              pluginName: plugin.name,
+              commandId: command.id,
+              title: command.title,
+            });
+          }
+        }
+        setPluginCommands(next);
+      } catch {
+        if (!cancelled) setPluginCommands([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [show]);
 
   useEffect(() => {
     if (!show || !activeRepoPath) {
@@ -263,6 +303,17 @@ export function CommandPalette() {
       });
     }
 
+    for (const command of pluginCommands) {
+      base.push({
+        id: `plugin-${command.pluginId}-${command.commandId}`,
+        label: command.title,
+        group: 'Plugins',
+        keywords: `${command.pluginName} ${command.pluginId} ${command.commandId}`,
+        run: () =>
+          void dispatcher.invokePlugin(command.pluginId, command.commandId),
+      });
+    }
+
     const trimmed = query.trim();
     if (activeRepoPath && trimmed) {
       const fileHits = repoFiles
@@ -286,7 +337,15 @@ export function CommandPalette() {
     }
 
     return base;
-  }, [repos, branches, externalTools, activeRepoPath, repoFiles, query]);
+  }, [
+    repos,
+    branches,
+    externalTools,
+    activeRepoPath,
+    repoFiles,
+    query,
+    pluginCommands,
+  ]);
 
   const filtered = useMemo(() => {
     const scored = commands

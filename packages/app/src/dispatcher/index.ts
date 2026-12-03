@@ -1957,12 +1957,13 @@ export const dispatcher = {
     }
   },
 
-  async invokePlugin(id: string) {
+  async invokePlugin(id: string, method: string) {
     try {
+      const repoPath = getStore().activeRepoPath ?? '';
       const { result } = await ipcInvoke('plugins:invoke', {
         id,
-        method: 'hello.say',
-        params: {},
+        method,
+        params: { repoPath },
       });
       getStore().showToast(result || 'Plugin invoked');
     } catch (error) {
