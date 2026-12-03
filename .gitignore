@@ -12,8 +12,19 @@ packages/app/src-tauri/resources/oauth.env
 *.msi
 *.exe
 *.sig
-!packages/app/src-tauri/resources/git/**
+# MinGit is downloaded for release/Store builds; only placeholders are tracked.
+packages/app/src-tauri/resources/git/**
+!packages/app/src-tauri/resources/git/.gitignore
+!packages/app/src-tauri/resources/git/README.md
+!packages/app/src-tauri/resources/git/meta/
+!packages/app/src-tauri/resources/git/meta/**
+packages/app/bundle-resources/git/**
+!packages/app/bundle-resources/git/.gitignore
+!packages/app/bundle-resources/git/README.md
+!packages/app/bundle-resources/git/meta/
+!packages/app/bundle-resources/git/meta/**
 .tauri/
+
 packages/app/src-tauri/gen/
 .kilo/
 packages/extension/.pack/

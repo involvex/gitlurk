@@ -68,12 +68,33 @@ if (-not $gitCandidate) {
 
 Write-Host "Extracted MinGit root: $ExtractedRoot"
 
+function Restore-GitPlaceholders([string]$Destination) {
+  $meta = Join-Path $Destination "meta"
+  New-Item -ItemType Directory -Path $meta -Force | Out-Null
+  Set-Content -Path (Join-Path $meta "placeholder.txt") -Value "MinGit populated by download-portable-git.ps1`n" -NoNewline
+  Set-Content -Path (Join-Path $Destination "README.md") -Value "Run ``scripts/download-portable-git.ps1`` to populate MinGit before release builds.`n" -NoNewline
+  $ignore = @(
+    '# MinGit binaries (run scripts/download-portable-git.ps1)',
+    '/cmd/',
+    '/mingw64/',
+    '/ucrt64/',
+    '/usr/',
+    '/etc/',
+    '/LICENSE.txt',
+    '*.exe',
+    '*.dll',
+    ''
+  ) -join "`n"
+  Set-Content -Path (Join-Path $Destination ".gitignore") -Value $ignore -NoNewline
+}
+
 function Install-MinGit([string]$Destination) {
   if (Test-Path $Destination) {
     Remove-Item -Recurse -Force $Destination
   }
   New-Item -ItemType Directory -Path $Destination -Force | Out-Null
   Copy-Item -Path (Join-Path $ExtractedRoot "*") -Destination $Destination -Recurse -Force
+  Restore-GitPlaceholders $Destination
 
   $cmdGit = Join-Path $Destination "cmd\git.exe"
   $binGit = Join-Path $Destination "mingw64\bin\git.exe"

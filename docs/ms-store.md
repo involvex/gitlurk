@@ -12,10 +12,14 @@ the self-updater used by non-Store builds.
 
 ```powershell
 pwsh -File scripts/build-store.ps1
+# optional: reuse an existing cargo target dir
+# $env:CARGO_TARGET_DIR = 'D:\repos\github-desktop-app\packages\app\src-tauri\target-store'
 ```
 
-Output lands under
-`packages/app/src-tauri/target/release/bundle/msi/`.
+By default the script sets `CARGO_TARGET_DIR` to
+`packages/app/src-tauri/target-store` (avoids file locks with `tauri:dev`).
+The MSI is printed at the end; typically
+`$env:CARGO_TARGET_DIR/release/bundle/msi/*.msi`.
 
 ## Partner Center checklist
 
