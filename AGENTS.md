@@ -330,3 +330,6 @@ See [ROADMAP.md](ROADMAP.md) (`## Now` is the next shippable item). Feature back
 - GPG signing toggles in Developer panel use `dev:git-config-get/set` only; no keyring/key-list IPC yet.
 - Diff/merge presets live in `@gitlurk/shared` (`diffMergePresets`); Apply writes global git config and may enable a matching ExternalTool.
 - Per-repo `notificationsEnabled` (default true) on `RepoEntry`; mute gates fetch OS notify and GitHub threads matched by cached `githubFullName`.
+- Microsoft Store product type is **EXE or MSI app** (submit the MSI); MSIX fights Explorer `reg import` shell verbs and the self-updater at `releases.gitlurk.dev`.
+- All-in-one install: `scripts/install.ps1` / `scripts/install.sh` (desktop MSI, optional `-Cli`/`--cli`, `-Extension`/`--extension`); release workflow uploads stable `gitlurk-extension.zip`.
+- History list window-renders ~40+overscan rows; `layoutCommitGraph` still runs on the full loaded prefix. `git status` uses one `-b --porcelain` call.

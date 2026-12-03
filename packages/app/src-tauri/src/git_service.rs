@@ -163,15 +163,20 @@ impl GitService {
     }
 
     pub fn status(&self, dir: &Path) -> Result<GitStatusResult, String> {
-        let branch_output = self.exec(&["branch", "--show-current"], dir)?;
-        let status_output = self.exec(&["status", "--porcelain"], dir)?;
+        // Single process: branch header (`## …`) + porcelain paths.
+        let status_output = self.exec(&["status", "-b", "--porcelain"], dir)?;
 
         let mut staged = Vec::new();
         let mut unstaged = Vec::new();
         let mut untracked = Vec::new();
+        let mut branch = String::new();
 
         for line in String::from_utf8_lossy(&status_output.stdout).lines() {
             if line.is_empty() {
+                continue;
+            }
+            if let Some(header) = line.strip_prefix("## ") {
+                branch = parse_status_branch_header(header);
                 continue;
             }
             let index = line.chars().next().unwrap_or(' ');
@@ -194,9 +199,7 @@ impl GitService {
             staged,
             unstaged,
             untracked,
-            branch: String::from_utf8_lossy(&branch_output.stdout)
-                .trim()
-                .to_string(),
+            branch,
         })
     }
 
@@ -964,6 +967,22 @@ fn find_system_git() -> Option<PathBuf> {
     }
 }
 
+/// Parse `git status -b --porcelain` header after the `## ` prefix.
+/// Examples: `main`, `main...origin/main`, `main...origin/main [ahead 1]`,
+/// `HEAD (no branch)`.
+fn parse_status_branch_header(header: &str) -> String {
+    let trimmed = header.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    if trimmed.starts_with("HEAD (no branch)") {
+        return String::new();
+    }
+    let without_tracking = trimmed.split_once("...").map(|(local, _)| local).unwrap_or(trimmed);
+    let name = without_tracking.split_whitespace().next().unwrap_or("").trim();
+    name.to_string()
+}
+
 fn find_bundled_git(extra_paths: &[PathBuf]) -> Option<PathBuf> {
     let mut candidates = vec![
         PathBuf::from("resources/git/cmd/git.exe"),
@@ -987,4 +1006,35 @@ fn find_bundled_git(extra_paths: &[PathBuf]) -> Option<PathBuf> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_status_branch_header;
+
+    #[test]
+    fn parses_plain_branch() {
+        assert_eq!(parse_status_branch_header("main"), "main");
+    }
+
+    #[test]
+    fn parses_tracking_branch() {
+        assert_eq!(
+            parse_status_branch_header("feature/x...origin/feature/x"),
+            "feature/x"
+        );
+    }
+
+    #[test]
+    fn parses_ahead_behind() {
+        assert_eq!(
+            parse_status_branch_header("main...origin/main [ahead 1, behind 2]"),
+            "main"
+        );
+    }
+
+    #[test]
+    fn parses_detached_head() {
+        assert_eq!(parse_status_branch_header("HEAD (no branch)"), "");
+    }
 }

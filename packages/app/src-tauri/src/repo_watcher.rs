@@ -55,21 +55,32 @@ impl RepoWatcher {
 
         let app_for_events = app.clone();
         thread::spawn(move || {
+            let coalesce = Duration::from_millis(1500);
             let mut last_emit = std::time::Instant::now()
                 .checked_sub(Duration::from_secs(1))
                 .unwrap_or_else(std::time::Instant::now);
+            // Events that arrived during the coalesce window need a trailing flush
+            // once the quiet period ends (otherwise a save burst never refreshes).
+            let mut pending = false;
             loop {
                 match event_rx.recv_timeout(Duration::from_millis(400)) {
                     Ok(()) => {
-                        // Longer coalesce window to avoid stacking git ops.
-                        if last_emit.elapsed() >= Duration::from_millis(1500) {
+                        if last_emit.elapsed() >= coalesce {
                             let _ = app_for_events.emit("repo-changed", ());
                             last_emit = std::time::Instant::now();
+                            pending = false;
+                        } else {
+                            pending = true;
                         }
                     }
                     Err(RecvTimeoutError::Timeout) => {
                         if stop_rx.try_recv().is_ok() {
                             break;
+                        }
+                        if pending && last_emit.elapsed() >= coalesce {
+                            let _ = app_for_events.emit("repo-changed", ());
+                            last_emit = std::time::Instant::now();
+                            pending = false;
                         }
                     }
                     Err(RecvTimeoutError::Disconnected) => break,

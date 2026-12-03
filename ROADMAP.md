@@ -9,6 +9,7 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 ## Later
 
 - [ ] Remaining v0.2.0 rows in `suggestions.md` (per-file history, branch cleanup, plugin commands, workflow YAML viewer, CI-failure notifications)
+- [ ] Microsoft Store EXE/MSI submission (privacy policy, age rating, screenshots; MSI from releases; hide/disable self-updater for Store build if certification requires)
 - [ ] Share History Load older: free announcement draft in SHARE.md
 - [ ] Share PR suggested changes: free announcement draft in SHARE.md
 - [ ] Share raw unified PR diff toggle: free announcement draft in SHARE.md

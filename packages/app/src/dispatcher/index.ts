@@ -55,10 +55,6 @@ function mutedGithubFullNames(): Set<string> {
   return muted;
 }
 
-function sleep(ms: number) {
-  return new Promise<void>((resolve) => setTimeout(resolve, ms));
-}
-
 async function maybeNotify(title: string, body: string) {
   if (!getStore().desktopNotifications) return;
   try {
@@ -373,7 +369,10 @@ export const dispatcher = {
     schedule();
   },
 
-  async refreshRepo(path: string, options?: { notify?: boolean }) {
+  async refreshRepo(
+    path: string,
+    options?: { notify?: boolean; skipPersist?: boolean },
+  ) {
     const store = getStore();
     store.updateRepoMetrics(path, { isFetching: true });
     try {
@@ -466,7 +465,9 @@ export const dispatcher = {
         dirty,
         githubFullName,
       });
-      await persistRepos();
+      if (!options?.skipPersist) {
+        await persistRepos();
+      }
 
       if (options?.notify) {
         const repo = getStore().repos.find((r) => r.path === path);
@@ -494,14 +495,31 @@ export const dispatcher = {
 
   async refreshAllRepos(options?: { notify?: boolean }) {
     const repos = [...getStore().repos];
-    for (const repo of repos) {
-      try {
-        await dispatcher.refreshRepo(repo.path, options);
-      } catch {
-        // Continue refreshing remaining repos.
-      }
-      await sleep(2000);
-    }
+    const concurrency = 3;
+    let nextIndex = 0;
+
+    const workers = Array.from(
+      { length: Math.min(concurrency, repos.length) },
+      async () => {
+        while (nextIndex < repos.length) {
+          const index = nextIndex;
+          nextIndex += 1;
+          const repo = repos[index];
+          if (!repo) continue;
+          try {
+            await dispatcher.refreshRepo(repo.path, {
+              ...options,
+              skipPersist: true,
+            });
+          } catch {
+            // Continue refreshing remaining repos.
+          }
+        }
+      },
+    );
+
+    await Promise.all(workers);
+    await persistRepos();
   },
 
   async setBackgroundFetchEnabled(enabled: boolean) {

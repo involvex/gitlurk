@@ -5,6 +5,9 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
   release:
     runs-on: windows-latest
@@ -28,6 +31,23 @@ jobs:
           bun run --filter @gitlurk/plugin-sdk build
           bun run --filter @gitlurk/app typecheck
           bun run --filter @gitlurk/app build
+
+      - name: Pack browser extension
+        env:
+          GITLURK_PACK_ZIP_ONLY: '1'
+        run: bun run --filter @gitlurk/extension pack
+
+      - name: Stage stable extension zip
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path packages/extension -Filter 'gitlurk-extension-*.zip' |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+          if (-not $zip) {
+            throw 'Missing gitlurk-extension-*.zip after pack'
+          }
+          Copy-Item -Path $zip.FullName -Destination packages/extension/gitlurk-extension.zip -Force
+          Write-Host "Staged $($zip.Name) as gitlurk-extension.zip"
 
       - name: Download portable Git
         shell: pwsh
@@ -53,3 +73,34 @@ jobs:
             packages/app/src-tauri/target/release/bundle/nsis/*-setup.exe
             packages/app/src-tauri/target/release/bundle/msi/*.msi.sig
             packages/app/src-tauri/target/release/bundle/nsis/*-setup.exe.sig
+            packages/extension/gitlurk-extension.zip
+            packages/extension/gitlurk-extension-*.zip
+
+      - name: Publish GitHub Release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if (-not $tag) { throw 'GITHUB_REF_NAME is empty' }
+
+          $assets = @()
+          $assets += Get-ChildItem -Path packages/app/src-tauri/target/release/bundle/msi -Filter '*.msi' -ErrorAction SilentlyContinue
+          $assets += Get-ChildItem -Path packages/app/src-tauri/target/release/bundle/msi -Filter '*.msi.sig' -ErrorAction SilentlyContinue
+          $assets += Get-ChildItem -Path packages/app/src-tauri/target/release/bundle/nsis -Filter '*-setup.exe' -ErrorAction SilentlyContinue
+          $assets += Get-ChildItem -Path packages/app/src-tauri/target/release/bundle/nsis -Filter '*-setup.exe.sig' -ErrorAction SilentlyContinue
+          $assets += Get-Item -Path packages/extension/gitlurk-extension.zip -ErrorAction SilentlyContinue
+          $assets += Get-ChildItem -Path packages/extension -Filter 'gitlurk-extension-*.zip' -ErrorAction SilentlyContinue
+
+          $paths = $assets | Where-Object { $_ -ne $null } | ForEach-Object { $_.FullName } | Select-Object -Unique
+          if ($paths.Count -eq 0) {
+            throw 'No release assets found to upload'
+          }
+
+          $release = gh release view $tag --json url 2>$null
+          if (-not $release) {
+            gh release create $tag --title $tag --generate-notes
+          }
+
+          gh release upload $tag @paths --clobber
+          Write-Host "Uploaded $($paths.Count) asset(s) to $tag"

@@ -136,12 +136,34 @@ Download the latest installer from [Releases](https://github.com/involvex/gitlur
 | **GitLurk.Desktop.msi**       | Windows MSI    |
 | **GitLurk.Desktop-setup.exe** | NSIS installer |
 
-Or install the CLI companion:
+**All-in-one scripts** (desktop app; optional CLI + browser extension):
+
+```powershell
+# PowerShell — desktop only
+pwsh -File scripts/install.ps1
+
+# Desktop + CLI + extension
+pwsh -File scripts/install.ps1 -All
+
+# Preview without downloading
+pwsh -File scripts/install.ps1 -All -WhatIf
+```
+
+```bash
+# Bash (Git Bash / WSL / macOS/Linux — desktop install is Windows-only)
+bash scripts/install.sh
+bash scripts/install.sh --all
+bash scripts/install.sh --cli --extension --dry-run
+```
+
+Or install the CLI companion alone:
 
 ```bash
 npm i -g @involvex/gitlurk-desktop
 gitlurk install-desktop
 ```
+
+The browser extension zip is published as `gitlurk-extension.zip` on each release. Load unpacked in Edge/Chrome after `install.ps1 -Extension` / `install.sh --extension`, or from Settings → General in the app.
 
 ### Quick Start
 
