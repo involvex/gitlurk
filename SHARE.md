@@ -30,6 +30,8 @@ Stage a tweak and create a **fixup!** commit from History (**Fixup**) or Changes
 
 Right-click a file in Overview or Changes → **View file history** to open History filtered to commits that touched that path (clear the filter from the History banner).
 
+Branch panel **Clean up branches…** lists locals merged into HEAD or whose upstream is gone (current / main / master stay protected) and deletes the ones you select.
+
 All-in-one install: `pwsh -File scripts/install.ps1 -All` (or `bash scripts/install.sh --all`) installs the desktop app plus optional CLI and browser extension; Settings → General also links the extension zip. Try it in the latest build: https://github.com/involvex/gitlurk
 
 ## Free channels (pick one)

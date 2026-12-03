@@ -335,3 +335,4 @@ See [ROADMAP.md](ROADMAP.md) (`## Now` is the next shippable item). Feature back
 - History list window-renders ~40+overscan rows; `layoutCommitGraph` still runs on the full loaded prefix. `git status` uses one `-b --porcelain` call.
 - Fixup commits use `git commit --fixup=<sha>` via `git:commit-fixup` (staged index required); UI in History and Changes.
 - Per-file history: `git:log`/`git:show` optional `file` (repo-relative); store `commitLogFile`; open via Overview/Changes context menu.
+- Branch cleanup: `git:branch-cleanup-candidates` (merged + upstream-gone) and `git:branch-delete`; never deletes current/main/master.
