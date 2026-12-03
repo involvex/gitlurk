@@ -9,6 +9,11 @@ edition = "2021"
 name = "gitlurk_desktop_lib"
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = []
+# Microsoft Store MSI: omit self-updater (Store owns updates).
+store = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 dotenvy = "0.15"

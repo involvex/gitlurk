@@ -16,6 +16,7 @@
     "publish:cli": "bun run --filter @involvex/gitlurk-desktop prepublishOnly && bunx npm publish --workspace @involvex/gitlurk-desktop",
     "tauri:dev": "bun run --filter @gitlurk/app tauri:dev",
     "tauri:build": "bun run --filter @gitlurk/app tauri:build",
+    "tauri:build:store": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-store.ps1",
     "test": "bun test",
     "lint": "eslint .",
     "format": "prettier . --write",

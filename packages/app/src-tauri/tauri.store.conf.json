@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "GitLurk Desktop",
+  "bundle": {
+    "targets": ["msi"]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdBNjQxMTVEMUQ4NjYzMUUKUldRZVk0WWRYUkZrZW11c0VmVTkzNUM0YzQ1dEVpZ1NremNkRTY3T1JITUFZYmhaV0I0TEo2dG0K"
+    }
+  }
+}
