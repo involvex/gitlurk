@@ -415,6 +415,8 @@ export const dispatcher = {
         }
       }
 
+      const previousCiRuns =
+        store.repos.find((r) => r.path === path)?.ciRuns ?? [];
       let ciRuns: Array<{
         id: string;
         status: string;
@@ -423,7 +425,7 @@ export const dispatcher = {
         title?: string;
         createdAt: string;
         url: string;
-      }> = store.repos.find((r) => r.path === path)?.ciRuns ?? [];
+      }> = previousCiRuns;
 
       let githubFullName: string | null =
         store.repos.find((r) => r.path === path)?.githubFullName ?? null;
@@ -479,11 +481,29 @@ export const dispatcher = {
           if (ahead && ahead > 0) {
             parts.push(`${ahead} unpushed commit(s)`);
           }
+          const name = path.split(/[/\\]/).pop() ?? path;
           if (parts.length > 0) {
-            const name = path.split(/[/\\]/).pop() ?? path;
             const message = `${name}: ${parts.join(', ')}`;
             store.showToast(message);
             await maybeNotify('GitLurk', message);
+          }
+
+          const prevById = new Map(previousCiRuns.map((run) => [run.id, run]));
+          for (const run of ciRuns) {
+            if (
+              run.conclusion !== 'failure' &&
+              run.conclusion !== 'timed_out'
+            ) {
+              continue;
+            }
+            const before = prevById.get(run.id);
+            if (before && before.conclusion === run.conclusion) continue;
+            const title = run.title ? ` (${run.title})` : '';
+            const url = run.url ? ` — ${run.url}` : '';
+            await maybeNotify(
+              'GitLurk CI',
+              `${name}: ${run.workflow} failed${title}${url}`,
+            );
           }
         }
       }

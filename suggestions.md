@@ -12,24 +12,24 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 
 ### v0.2.0 — Parity & polish (mostly frontend, low risk)
 
-| #   | Item                                        | Effort | Anchor (proof it's doable)                                                                                                        | Caveat                                                     |
-| --- | ------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| 4   | History pagination ("Load older") — ✅ DONE | S      | `dispatcher.loadOlderCommits()` grows `git log -n` prefix; `HistoryPanel` Load older button; Rust cap 2000                        | Graph layout receives full loaded prefix                   |
-| 11  | PR "suggested changes" — ✅ DONE            | S      | `LineCommentComposer` **Suggest change** + `lib/pr-suggestion.ts` inserts ```suggestion fence via existing `github:submit-review` | Single-line seed from patch; no new API field              |
-| —   | Raw unified PR diff toggle — ✅ DONE        | S      | `PrDetailView` Per-file / Raw unified toggle; `dispatcher.loadPullRequestRawDiff` → `github:pr-diff`                              | Lazy-loaded; cleared on PR refresh                         |
-| —   | gh config read-back — ✅ DONE               | S      | DeveloperPanel **Get gh config** + set read-back via `dev:gh-config-get`                                                          | List/set already existed                                   |
-| —   | Screenshot capture — ✅ DONE                | S      | `dispatcher.captureScreenshot` → `dialog:save-directory` + `screenshot:capture`; Developer panel + palette                        | PNG named with timestamp in chosen folder                  |
-| 13  | Palette file-search — ✅ DONE               | S      | `CommandPalette` indexes via `collectRepoFilePaths` + `listRepoDir`; opens with file tool or Explorer                             | Caps walk at 2000 files; shows top 40 matches              |
-| 16  | File-type icons in tree — ✅ DONE           | S      | `FileTypeIcon` + `resolveFileIcon` in Overview tree                                                                               | Extension/name map; open-in-editor already existed         |
-| 29  | GPG signing config toggles — ✅ DONE        | S–M    | Developer panel **Commit signing** loads/saves via `dev:git-config-get/set`                                                       | Key detection/verification still deferred                  |
-| 33  | External diff/merge tool presets — ✅ DONE  | S      | Settings → Tools presets write git config via `dev:git-config-set`; may enable matching ExternalTool                              | Keeps shell:run-tool `{path}` allowlist; git uses `$LOCAL` |
-| 37  | Per-repo notification preferences — ✅ DONE | S      | `RepoEntry.notificationsEnabled` + Settings list + sidebar mute; gates fetch `maybeNotify` and muted GitHub threads               | Needs cached `githubFullName` for GH thread mute           |
-| 42  | Fixup commits — ✅ DONE                     | S      | `git:commit-fixup` + History Fixup + Changes target picker                                                                        | Needs staged changes; autosquash is still manual           |
-| 44  | Per-file history — ✅ DONE                  | S      | `git:log`/`git:show` take `file?`; History banner + Overview/Changes "View file history"                                          | Relative path only; graph lanes may be sparse              |
-| 45  | Branch cleanup (merged/stale) — ✅ DONE     | S      | `git:branch-cleanup-candidates` + `git:branch-delete`; Branch panel cleanup UI                                                    | Protects current/main/master; stale uses `-D`              |
-| 52  | Plugin-contributed commands — ✅ DONE       | S–M    | Host validates `contributes.commands`; list-installed returns them; Plugins panel + palette invoke by method id                   | Example plugin reads JSON stdin; Bun required on PATH      |
-| 10  | Workflow YAML viewer + run filters          | S–M    | `fs:list-dir`/`fs:read-file` can read `.github/workflows/*.yml`; `GhRunWatchDialog` tabs exist                                    | Add workflow/status filter UI and file viewer tab          |
-| —   | CI-failure desktop notifications _(new)_    | S      | Existing 60s notification polling + `sendNotification` in dispatcher; CI run data already fetched                                 | Detect new failed runs; no new Rust command required       |
+| #   | Item                                         | Effort | Anchor (proof it's doable)                                                                                                        | Caveat                                                     |
+| --- | -------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 4   | History pagination ("Load older") — ✅ DONE  | S      | `dispatcher.loadOlderCommits()` grows `git log -n` prefix; `HistoryPanel` Load older button; Rust cap 2000                        | Graph layout receives full loaded prefix                   |
+| 11  | PR "suggested changes" — ✅ DONE             | S      | `LineCommentComposer` **Suggest change** + `lib/pr-suggestion.ts` inserts ```suggestion fence via existing `github:submit-review` | Single-line seed from patch; no new API field              |
+| —   | Raw unified PR diff toggle — ✅ DONE         | S      | `PrDetailView` Per-file / Raw unified toggle; `dispatcher.loadPullRequestRawDiff` → `github:pr-diff`                              | Lazy-loaded; cleared on PR refresh                         |
+| —   | gh config read-back — ✅ DONE                | S      | DeveloperPanel **Get gh config** + set read-back via `dev:gh-config-get`                                                          | List/set already existed                                   |
+| —   | Screenshot capture — ✅ DONE                 | S      | `dispatcher.captureScreenshot` → `dialog:save-directory` + `screenshot:capture`; Developer panel + palette                        | PNG named with timestamp in chosen folder                  |
+| 13  | Palette file-search — ✅ DONE                | S      | `CommandPalette` indexes via `collectRepoFilePaths` + `listRepoDir`; opens with file tool or Explorer                             | Caps walk at 2000 files; shows top 40 matches              |
+| 16  | File-type icons in tree — ✅ DONE            | S      | `FileTypeIcon` + `resolveFileIcon` in Overview tree                                                                               | Extension/name map; open-in-editor already existed         |
+| 29  | GPG signing config toggles — ✅ DONE         | S–M    | Developer panel **Commit signing** loads/saves via `dev:git-config-get/set`                                                       | Key detection/verification still deferred                  |
+| 33  | External diff/merge tool presets — ✅ DONE   | S      | Settings → Tools presets write git config via `dev:git-config-set`; may enable matching ExternalTool                              | Keeps shell:run-tool `{path}` allowlist; git uses `$LOCAL` |
+| 37  | Per-repo notification preferences — ✅ DONE  | S      | `RepoEntry.notificationsEnabled` + Settings list + sidebar mute; gates fetch `maybeNotify` and muted GitHub threads               | Needs cached `githubFullName` for GH thread mute           |
+| 42  | Fixup commits — ✅ DONE                      | S      | `git:commit-fixup` + History Fixup + Changes target picker                                                                        | Needs staged changes; autosquash is still manual           |
+| 44  | Per-file history — ✅ DONE                   | S      | `git:log`/`git:show` take `file?`; History banner + Overview/Changes "View file history"                                          | Relative path only; graph lanes may be sparse              |
+| 45  | Branch cleanup (merged/stale) — ✅ DONE      | S      | `git:branch-cleanup-candidates` + `git:branch-delete`; Branch panel cleanup UI                                                    | Protects current/main/master; stale uses `-D`              |
+| 52  | Plugin-contributed commands — ✅ DONE        | S–M    | Host validates `contributes.commands`; list-installed returns them; Plugins panel + palette invoke by method id                   | Example plugin reads JSON stdin; Bun required on PATH      |
+| 10  | Workflow YAML viewer + run filters — ✅ DONE | S–M    | CI dialog Workflow tab loads `.github/workflows`; filters on dialog / PR Checks / Developer runs                                  | Matches `name:` or filename stem                           |
+| —   | CI-failure desktop notifications — ✅ DONE   | S      | Fetch poll `notify` compares previous `ciRuns` and OS-notifies newly failed/timed_out runs                                        | Respects per-repo `notificationsEnabled`                   |
 
 ### v0.2.1 — Git depth (small, well-understood Rust commands)
 
@@ -190,7 +190,7 @@ Add issue tracking integration:
 - Assign labels, milestones, and assignees
 - Close/reopen issues
 
-### 10. GitHub Actions Workflow Viewer — 🟡 PARTIAL
+### 10. GitHub Actions Workflow Viewer — ✅ DONE
 
 **Priority: High** | **Complexity: Medium**
 
@@ -201,8 +201,9 @@ A dedicated CI/CD panel beyond the current "watch run" feature:
 - Re-run failed workflows
 - View workflow file content
 
-> **Have:** run list, structured job/step breakdown with timing, live log tab, and re-run failed jobs (`GhRunWatchDialog.tsx`, `dev:gh-run-view`, `dev:gh-run-rerun --failed`).
-> **Missing:** workflow YAML viewer, workflow/run filters.
+> Implemented: Workflow YAML tab in `GhRunWatchDialog` (match by `name:` / stem /
+> picker via `fs:list-dir`/`fs:read-file`); workflow/status filters on the CI dialog,
+> PR Checks, and Developer run list; `dev:gh-run-list` includes `conclusion`.
 
 ### 11. Code Review in App — 🟡 PARTIAL
 
@@ -548,7 +549,8 @@ Enhance the notification system:
 - Notification preferences per repo
 
 > **Have:** OS notifications on new unread notifications, tray menu; sound preference persisted in Rust `Settings` with WebAudio playback (`playNotificationSound`); **per-repo mute** via `notificationsEnabled` on `RepoEntry` (Settings → General list + sidebar context menu). Muted repos skip fetch ahead/behind OS notify; GitHub poll skips threads whose `owner/repo` matches a muted repo’s cached `githubFullName`.
-> **Missing:** finer-grained prefs (PRs vs CI only); CI-failure desktop notifications (separate backlog row).
+> **Have:** CI-failure desktop notifications on fetch poll when a run newly becomes `failure`/`timed_out` (respects per-repo mute).
+> **Missing:** finer-grained prefs (PRs vs CI only).
 
 ### 38. Export/Import Settings — ✅ DONE
 

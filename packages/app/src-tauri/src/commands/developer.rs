@@ -53,6 +53,7 @@ pub struct GhAuthStatusResponse {
 pub struct GhRunItem {
     pub id: String,
     pub status: String,
+    pub conclusion: Option<String>,
     pub workflow: String,
     pub created_at: String,
     pub url: String,
@@ -224,7 +225,7 @@ pub async fn dev_gh_run_list(
             "--limit",
             &limit_str,
             "--json",
-            "databaseId,status,workflowName,createdAt,url",
+            "databaseId,status,conclusion,workflowName,createdAt,url",
         ])
         .current_dir(&cwd);
         if let Some(r) = repo.as_deref() {
@@ -242,6 +243,10 @@ pub async fn dev_gh_run_list(
                 Some(GhRunItem {
                     id: item.get("databaseId")?.to_string(),
                     status: item.get("status")?.as_str()?.to_string(),
+                    conclusion: item
+                        .get("conclusion")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_string),
                     workflow: item.get("workflowName")?.as_str()?.to_string(),
                     created_at: item.get("createdAt")?.as_str()?.to_string(),
                     url: item.get("url")?.as_str()?.to_string(),
