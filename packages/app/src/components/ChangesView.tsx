@@ -119,10 +119,13 @@ export function ChangesView() {
   const selectedFile = useAppStore((s) => s.selectedFile);
   const fileListWidth = useAppStore((s) => s.fileListWidth);
   const pendingDiscard = useAppStore((s) => s.pendingDiscard);
+  const commitLog = useAppStore((s) => s.commitLog);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiStyle, setAiStyle] = useState('concise conventional commit');
   const [templateLoaded, setTemplateLoaded] = useState(false);
   const [pendingAmend, setPendingAmend] = useState(false);
+  const [pendingFixup, setPendingFixup] = useState(false);
+  const [fixupTargetSha, setFixupTargetSha] = useState('');
   const [autocrlfUnset, setAutocrlfUnset] = useState(false);
   const [autocrlfDismissed, setAutocrlfDismissed] = useState(false);
   const [prevRepoPath, setPrevRepoPath] = useState(activeRepoPath);
@@ -136,6 +139,8 @@ export function ChangesView() {
     setPrevRepoPath(activeRepoPath);
     setTemplateLoaded(false);
     setAutocrlfDismissed(false);
+    setFixupTargetSha('');
+    setPendingFixup(false);
   }
 
   if (commitTemplate && !commitMessage && !templateLoaded) {
@@ -163,6 +168,7 @@ export function ChangesView() {
   useEffect(() => {
     if (!activeRepoPath) return;
     void dispatcher.loadCommitTemplate();
+    void dispatcher.refreshCommitLog();
     let cancelled = false;
     void (async () => {
       try {
@@ -439,6 +445,31 @@ export function ChangesView() {
           >
             Amend last commit
           </button>
+          <select
+            value={fixupTargetSha}
+            onChange={(e) => setFixupTargetSha(e.target.value)}
+            disabled={loading || commitLog.length === 0}
+            title="Target commit for a fixup! commit"
+            className="max-w-[14rem] rounded-md border border-border bg-surface-elevated px-2 py-2 text-xs outline-none focus:border-primary disabled:opacity-50"
+          >
+            <option value="">Fixup target…</option>
+            {commitLog.slice(0, 40).map((entry) => (
+              <option key={entry.sha} value={entry.sha}>
+                {entry.sha.slice(0, 7)} {entry.subject.slice(0, 48)}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => setPendingFixup(true)}
+            disabled={
+              loading || !fixupTargetSha || !(status?.staged.length ?? 0)
+            }
+            title="Commit staged changes as fixup! targeting the selected SHA"
+            className="rounded-md border border-border px-4 py-2 text-sm hover:bg-surface-elevated disabled:opacity-50"
+          >
+            Create fixup
+          </button>
         </div>
       </footer>
 
@@ -455,6 +486,18 @@ export function ChangesView() {
           onConfirm={() => {
             void dispatcher.amendCommit(commitMessage.trim() || undefined);
             setPendingAmend(false);
+          }}
+        />
+      ) : null}
+      {pendingFixup && fixupTargetSha ? (
+        <ConfirmDialog
+          title="Create fixup commit?"
+          message={`Commit ${status?.staged.length ?? 0} staged file(s) as fixup! ${fixupTargetSha.slice(0, 7)}. Use rebase --autosquash later to fold them in.`}
+          confirmLabel="Create fixup"
+          onCancel={() => setPendingFixup(false)}
+          onConfirm={() => {
+            void dispatcher.fixupCommit(fixupTargetSha);
+            setPendingFixup(false);
           }}
         />
       ) : null}

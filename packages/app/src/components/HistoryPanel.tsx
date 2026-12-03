@@ -26,6 +26,7 @@ export function HistoryPanel() {
     string | null
   >(null);
   const [pendingRevertSha, setPendingRevertSha] = useState<string | null>(null);
+  const [pendingFixupSha, setPendingFixupSha] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(480);
@@ -252,6 +253,14 @@ export function HistoryPanel() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setPendingFixupSha(selectedCommitSha)}
+                    title="Create a fixup! commit targeting this SHA from staged changes"
+                    className="rounded border border-border px-2 py-0.5 text-[10px] hover:bg-surface"
+                  >
+                    Fixup
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setPendingRevertSha(selectedCommitSha)}
                     disabled={commitDiffLoading || !commitDiff}
                     title="Create a commit that undoes this one"
@@ -294,6 +303,19 @@ export function HistoryPanel() {
           )}
         </div>
       </div>
+
+      {pendingFixupSha ? (
+        <ConfirmDialog
+          title="Create fixup commit?"
+          message={`Commit staged changes as fixup! ${pendingFixupSha.slice(0, 7)}. Stage the files first; use rebase --autosquash later to fold them in.`}
+          confirmLabel="Create fixup"
+          onCancel={() => setPendingFixupSha(null)}
+          onConfirm={() => {
+            void dispatcher.fixupCommit(pendingFixupSha);
+            setPendingFixupSha(null);
+          }}
+        />
+      ) : null}
 
       {pendingCherryPickSha ? (
         <ConfirmDialog

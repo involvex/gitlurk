@@ -303,6 +303,21 @@ impl GitService {
         Ok(String::from_utf8_lossy(&hash.stdout).trim().to_string())
     }
 
+    /// Create a `fixup!` commit targeting `sha` from the index (`git commit --fixup=`).
+    pub fn commit_fixup(&self, dir: &Path, sha: &str) -> Result<String, String> {
+        if !sha.chars().all(|c| c.is_ascii_hexdigit()) || sha.len() < 4 {
+            return Err("Invalid commit SHA".into());
+        }
+        let fixup_arg = format!("--fixup={sha}");
+        let commit = self.exec(&["commit", &fixup_arg], dir)?;
+        if !commit.status.success() {
+            return Err(String::from_utf8_lossy(&commit.stderr).trim().to_string());
+        }
+
+        let hash = self.exec(&["rev-parse", "HEAD"], dir)?;
+        Ok(String::from_utf8_lossy(&hash.stdout).trim().to_string())
+    }
+
     pub fn cherry_pick(&self, dir: &Path, sha: &str) -> Result<(), String> {
         if !sha.chars().all(|c| c.is_ascii_hexdigit()) || sha.len() < 4 {
             return Err("Invalid commit SHA".into());

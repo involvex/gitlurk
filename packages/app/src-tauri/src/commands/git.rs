@@ -362,6 +362,17 @@ pub fn git_commit_amend(
 }
 
 #[tauri::command(rename_all = "camelCase")]
+pub fn git_commit_fixup(
+    state: State<'_, AppState>,
+    path: String,
+    sha: String,
+) -> Result<serde_json::Value, String> {
+    let dir = validate_repo_path(&path)?;
+    let hash = state.git.commit_fixup(&dir, &sha)?;
+    Ok(serde_json::json!({ "hash": hash }))
+}
+
+#[tauri::command(rename_all = "camelCase")]
 pub fn git_cherry_pick(
     state: State<'_, AppState>,
     path: String,

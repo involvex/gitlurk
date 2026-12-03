@@ -4,11 +4,11 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Now
 
-- [ ] Fixup commits
+- [ ] Per-file history
 
 ## Later
 
-- [ ] Remaining v0.2.0 rows in `suggestions.md` (per-file history, branch cleanup, plugin commands, workflow YAML viewer, CI-failure notifications)
+- [ ] Remaining v0.2.0 rows in `suggestions.md` (branch cleanup, plugin commands, workflow YAML viewer, CI-failure notifications)
 - [ ] Microsoft Store EXE/MSI submission (privacy policy, age rating, screenshots; MSI from releases; hide/disable self-updater for Store build if certification requires)
 - [ ] Share History Load older: free announcement draft in SHARE.md
 - [ ] Share PR suggested changes: free announcement draft in SHARE.md
@@ -20,9 +20,13 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 - [ ] Share GPG signing config toggles: free announcement draft in SHARE.md
 - [ ] Share external diff/merge presets: free announcement draft in SHARE.md
 - [ ] Share per-repo notification preferences: free announcement draft in SHARE.md
+- [ ] Share fixup commits: free announcement draft in SHARE.md
+- [ ] Share all-in-one installers + extension Settings link: free announcement draft in SHARE.md
 
 ## Done
 
+- [x] #42 Fixup commits — `git:commit-fixup` + History Fixup + Changes fixup target picker
+- [x] All-in-one install scripts + extension Settings link + release zip upload + history/status/refresh perf
 - [x] #37 Per-repo notification preferences — mute per repo in Settings + sidebar; gates fetch OS notify and matching GitHub threads
 - [x] #33 External diff/merge tool presets — Settings → Tools applies git difftool/mergetool via `dev:git-config-set`
 - [x] #29 GPG signing config toggles — Developer panel Commit signing via `dev:git-config-get/set`

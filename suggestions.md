@@ -24,7 +24,7 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 | 29  | GPG signing config toggles — ✅ DONE        | S–M    | Developer panel **Commit signing** loads/saves via `dev:git-config-get/set`                                                       | Key detection/verification still deferred                   |
 | 33  | External diff/merge tool presets — ✅ DONE  | S      | Settings → Tools presets write git config via `dev:git-config-set`; may enable matching ExternalTool                              | Keeps shell:run-tool `{path}` allowlist; git uses `$LOCAL`  |
 | 37  | Per-repo notification preferences — ✅ DONE | S      | `RepoEntry.notificationsEnabled` + Settings list + sidebar mute; gates fetch `maybeNotify` and muted GitHub threads               | Needs cached `githubFullName` for GH thread mute            |
-| 42  | Fixup commits                               | S      | `git:commit-amend` exists; `HistoryPanel` has confirm patterns                                                                    | Add `git:commit-fixup` channel/command + UI picker          |
+| 42  | Fixup commits — ✅ DONE                     | S      | `git:commit-fixup` + History Fixup + Changes target picker                                                                        | Needs staged changes; autosquash is still manual            |
 | 44  | Per-file history                            | S      | `git:log` has `range?` but no path; `GitService::log` builds args                                                                 | Add `path` param and push `-- <file>` as separate arg       |
 | 45  | Branch cleanup (merged/stale)               | S      | `git:branch-list`, `ConfirmDialog`, generic `GitService::exec`                                                                    | Add delete/merged-branches channels; protect current branch |
 | 52  | Plugin-contributed commands                 | S–M    | Plugin manifest/SDK declare `contributes.commands`; Rust `plugin_host.rs` ignores them and invoke is hardcoded                    | Extend manifest parsing + command listing + palette wiring  |
@@ -598,14 +598,14 @@ View a PR's metadata, description, and diff inside the app using `gh pr view --j
 
 > Implemented `PrDetailView.tsx` via GitHub REST (`github:get-pr`, `github:pr-files`, `github:pr-diff`) with checkout, checks matched to `head.sha`, review actions, and a Per-file / Raw unified diff toggle (lazy `github:pr-diff`). Opened from the PR list and after create.
 
-### 42. Commit Amend & Fixup — 🟡 PARTIAL
+### 42. Commit Amend & Fixup — ✅ DONE
 
 **Priority: High** | **Complexity: Low**
 
 Amend last commit (reuse or replace message), create fixup commits targeting recent SHAs.
 
-> **Have:** amend last commit (keep or replace message) in `ChangesView.tsx` (`git:commit-amend`).
-> **Missing:** fixup commits targeting recent SHAs.
+> **Have:** amend last commit (keep or replace message) in `ChangesView.tsx` (`git:commit-amend`); fixup via `git:commit-fixup` from History (**Fixup**) or Changes (target picker + **Create fixup**).
+> **Missing:** nothing for the listed amend/fixup basics (interactive rebase autosquash remains deferred).
 
 ### 43. Blame View — ❌ NOT STARTED
 
