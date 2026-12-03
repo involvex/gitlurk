@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 jobs:
   release:
@@ -104,3 +106,51 @@ jobs:
 
           gh release upload $tag @paths --clobber
           Write-Host "Uploaded $($paths.Count) asset(s) to $tag"
+
+  # Host MSI on github.io for Partner Center (no releases/download 302).
+  deploy-pages:
+    needs: release
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Windows installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: artifacts
+
+      - name: Assemble Pages site
+        run: |
+          set -euo pipefail
+          mkdir -p public/installers
+          cp -a site/. public/
+          cp LICENSE public/LICENSE.txt
+
+          msi=$(find artifacts -name '*.msi' ! -name '*.sig' | head -n1)
+          if [ -z "$msi" ]; then
+            echo "No MSI in windows-installer artifact" >&2
+            find artifacts -type f >&2 || true
+            exit 1
+          fi
+          base=$(basename "$msi")
+          cp "$msi" "public/installers/$base"
+          cp "$msi" public/installers/latest.msi
+          echo "Hosted $base + latest.msi"
+          ls -la public/installers/
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
