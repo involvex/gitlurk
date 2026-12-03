@@ -119,6 +119,33 @@ pub fn git_branch_checkout(
 }
 
 #[tauri::command(rename_all = "camelCase")]
+pub fn git_branch_cleanup_candidates(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    let dir = validate_repo_path(&path)?;
+    let (current, merged, stale) = state.git.branch_cleanup_candidates(&dir)?;
+    Ok(serde_json::json!({
+        "current": current,
+        "merged": merged,
+        "stale": stale,
+    }))
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_branch_delete(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+    force: Option<bool>,
+) -> Result<(), String> {
+    let dir = validate_repo_path(&path)?;
+    state
+        .git
+        .branch_delete(&dir, &name, force.unwrap_or(false))
+}
+
+#[tauri::command(rename_all = "camelCase")]
 pub fn git_is_repo(state: State<'_, AppState>, path: String) -> Result<serde_json::Value, String> {
     let dir = validate_repo_path(&path)?;
     let is_repo = state.git.is_repo(&dir)?;

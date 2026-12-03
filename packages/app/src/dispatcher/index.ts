@@ -1209,6 +1209,69 @@ export const dispatcher = {
     getStore().showToast(`Switched to ${name}`);
   },
 
+  async loadBranchCleanupCandidates() {
+    const path = getStore().activeRepoPath;
+    if (!path) {
+      return { current: '', merged: [] as string[], stale: [] as string[] };
+    }
+    return ipcInvoke('git:branch-cleanup-candidates', { path });
+  },
+
+  async deleteBranch(name: string, options?: { force?: boolean }) {
+    const path = getStore().activeRepoPath;
+    if (!path || !name.trim()) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:branch-delete', {
+        path,
+        name: name.trim(),
+        force: options?.force,
+      });
+      await dispatcher.refreshBranches();
+      getStore().showToast(`Deleted branch ${name.trim()}`);
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Delete branch failed',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
+  async deleteBranches(names: string[], options?: { force?: boolean }) {
+    const path = getStore().activeRepoPath;
+    if (!path || names.length === 0) return;
+    getStore().setGitOpLoading(true);
+    const deleted: string[] = [];
+    try {
+      for (const name of names) {
+        const trimmed = name.trim();
+        if (!trimmed) continue;
+        await ipcInvoke('git:branch-delete', {
+          path,
+          name: trimmed,
+          force: options?.force,
+        });
+        deleted.push(trimmed);
+      }
+      await dispatcher.refreshBranches();
+      getStore().showToast(
+        deleted.length === 1
+          ? `Deleted branch ${deleted[0]}`
+          : `Deleted ${deleted.length} branches`,
+      );
+    } catch (error) {
+      await dispatcher.refreshBranches();
+      getStore().setError(
+        error instanceof Error
+          ? error.message
+          : 'Delete branches failed (some may have been removed)',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
   async refreshPullRequests() {
     const path = getStore().activeRepoPath;
     if (!path) return;

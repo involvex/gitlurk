@@ -397,6 +397,75 @@ impl GitService {
         Ok(())
     }
 
+    /// Local branches merged into HEAD, plus branches whose upstream is gone.
+    /// Never includes the current branch or protected names (`main` / `master`).
+    pub fn branch_cleanup_candidates(
+        &self,
+        dir: &Path,
+    ) -> Result<(String, Vec<String>, Vec<String>), String> {
+        let (_, current) = self.branch_list(dir)?;
+        let merged_output = self.exec(&["branch", "--format=%(refname:short)", "--merged", "HEAD"], dir)?;
+        if !merged_output.status.success() {
+            return Err(String::from_utf8_lossy(&merged_output.stderr)
+                .trim()
+                .to_string());
+        }
+        let merged: Vec<String> = String::from_utf8_lossy(&merged_output.stdout)
+            .lines()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .filter(|s| !is_protected_branch(s, &current))
+            .map(String::from)
+            .collect();
+
+        let track_output = self.exec(
+            &[
+                "for-each-ref",
+                "--format=%(refname:short)%00%(upstream:track)",
+                "refs/heads",
+            ],
+            dir,
+        )?;
+        if !track_output.status.success() {
+            return Err(String::from_utf8_lossy(&track_output.stderr)
+                .trim()
+                .to_string());
+        }
+        let mut stale: Vec<String> = Vec::new();
+        for line in String::from_utf8_lossy(&track_output.stdout).lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let mut parts = trimmed.split('\0');
+            let name = parts.next().unwrap_or("").trim();
+            let track = parts.next().unwrap_or("");
+            if name.is_empty() || is_protected_branch(name, &current) {
+                continue;
+            }
+            if track.contains("gone") {
+                stale.push(name.to_string());
+            }
+        }
+        stale.sort();
+        stale.dedup();
+        Ok((current, merged, stale))
+    }
+
+    pub fn branch_delete(&self, dir: &Path, name: &str, force: bool) -> Result<(), String> {
+        let name = validate_branch_name(name)?;
+        let (_, current) = self.branch_list(dir)?;
+        if is_protected_branch(name, &current) {
+            return Err(format!("Refusing to delete protected branch '{name}'"));
+        }
+        let flag = if force { "-D" } else { "-d" };
+        let output = self.exec(&["branch", flag, name], dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(())
+    }
+
     pub fn remote_origin(&self, dir: &Path) -> Result<Option<String>, String> {
         let output = self.exec(&["remote", "get-url", "origin"], dir)?;
         if !output.status.success() {
@@ -1003,6 +1072,29 @@ fn find_system_git() -> Option<PathBuf> {
     }
 }
 
+fn is_protected_branch(name: &str, current: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    name == current
+        || lower == "main"
+        || lower == "master"
+        || lower == "head"
+}
+
+fn validate_branch_name(name: &str) -> Result<&str, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err("Branch name is empty".into());
+    }
+    if trimmed.contains('\0')
+        || trimmed.contains("..")
+        || trimmed.starts_with('-')
+        || trimmed.contains([' ', '\\', '\t', '\n', '\r'])
+    {
+        return Err("Invalid branch name".into());
+    }
+    Ok(trimmed)
+}
+
 /// Reject absolute paths and `..` so pathspecs stay inside the repo worktree.
 fn validate_repo_relative_file(file: &str) -> Result<&str, String> {
     let trimmed = file.trim();
@@ -1065,7 +1157,10 @@ fn find_bundled_git(extra_paths: &[PathBuf]) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_status_branch_header, validate_repo_relative_file};
+    use super::{
+        is_protected_branch, parse_status_branch_header, validate_branch_name,
+        validate_repo_relative_file,
+    };
 
     #[test]
     fn parses_plain_branch() {
@@ -1105,5 +1200,20 @@ mod tests {
     fn rejects_parent_dir_file() {
         assert!(validate_repo_relative_file("../secret").is_err());
         assert!(validate_repo_relative_file("a/../../b").is_err());
+    }
+
+    #[test]
+    fn protects_main_and_current() {
+        assert!(is_protected_branch("main", "feature"));
+        assert!(is_protected_branch("Master", "feature"));
+        assert!(is_protected_branch("feature", "feature"));
+        assert!(!is_protected_branch("feature/x", "main"));
+    }
+
+    #[test]
+    fn validates_branch_names() {
+        assert_eq!(validate_branch_name("feature/x").unwrap(), "feature/x");
+        assert!(validate_branch_name("-bad").is_err());
+        assert!(validate_branch_name("has space").is_err());
     }
 }

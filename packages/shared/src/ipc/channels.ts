@@ -17,6 +17,8 @@ export interface IpcChannels {
   'git:branch-list': { path: string };
   'git:branch-create': { path: string; name: string };
   'git:branch-checkout': { path: string; name: string; startPoint?: string };
+  'git:branch-cleanup-candidates': { path: string };
+  'git:branch-delete': { path: string; name: string; force?: boolean };
   'git:is-repo': { path: string };
   'git:get-remote-origin': { path: string };
   'git:remote-add': { path: string; name: string; url: string };
@@ -285,6 +287,12 @@ export interface IpcResponses {
   'git:branch-list': { branches: string[]; current: string };
   'git:branch-create': { name: string };
   'git:branch-checkout': { name: string };
+  'git:branch-cleanup-candidates': {
+    current: string;
+    merged: string[];
+    stale: string[];
+  };
+  'git:branch-delete': void;
   'git:is-repo': { isRepo: boolean };
   'git:get-remote-origin': { url: string | null };
   'git:remote-add': void;

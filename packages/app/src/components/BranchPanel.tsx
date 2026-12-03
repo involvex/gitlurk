@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAppStore } from '../stores';
 import { dispatcher } from '../dispatcher';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -8,12 +8,73 @@ export function BranchPanel() {
   const currentBranch = useAppStore((s) => s.currentBranch);
   const activeRepoPath = useAppStore((s) => s.activeRepoPath);
   const tags = useAppStore((s) => s.tags);
+  const loading = useAppStore((s) => s.loading);
   const [newBranch, setNewBranch] = useState('');
   const [newTag, setNewTag] = useState('');
   const [tagMessage, setTagMessage] = useState('');
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [cleanupOpen, setCleanupOpen] = useState(false);
+  const [cleanupLoading, setCleanupLoading] = useState(false);
+  const [mergedCandidates, setMergedCandidates] = useState<string[]>([]);
+  const [staleCandidates, setStaleCandidates] = useState<string[]>([]);
+  const [selectedCleanup, setSelectedCleanup] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [pendingCleanupDelete, setPendingCleanupDelete] = useState(false);
+
+  const cleanupList = useMemo(() => {
+    const seen = new Set<string>();
+    const rows: Array<{ name: string; reason: 'merged' | 'stale' }> = [];
+    for (const name of mergedCandidates) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      rows.push({ name, reason: 'merged' });
+    }
+    for (const name of staleCandidates) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      rows.push({ name, reason: 'stale' });
+    }
+    return rows;
+  }, [mergedCandidates, staleCandidates]);
 
   if (!activeRepoPath) return null;
+
+  const openCleanup = () => {
+    setCleanupOpen(true);
+    setCleanupLoading(true);
+    setSelectedCleanup(new Set());
+    void dispatcher
+      .loadBranchCleanupCandidates()
+      .then((result) => {
+        setMergedCandidates(result.merged);
+        setStaleCandidates(result.stale);
+        const next = new Set<string>();
+        for (const name of result.merged) next.add(name);
+        for (const name of result.stale) next.add(name);
+        setSelectedCleanup(next);
+      })
+      .catch((error) => {
+        useAppStore
+          .getState()
+          .setError(
+            error instanceof Error
+              ? error.message
+              : 'Failed to load cleanup candidates',
+          );
+        setCleanupOpen(false);
+      })
+      .finally(() => setCleanupLoading(false));
+  };
+
+  const toggleSelected = (name: string) => {
+    setSelectedCleanup((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  };
 
   return (
     <aside className="shrink-0 border-l border-border bg-surface-elevated p-4">
@@ -35,7 +96,7 @@ export function BranchPanel() {
           </li>
         ))}
       </ul>
-      <div className="mb-6 flex gap-2">
+      <div className="mb-3 flex gap-2">
         <input
           value={newBranch}
           onChange={(e) => setNewBranch(e.target.value)}
@@ -53,6 +114,67 @@ export function BranchPanel() {
           Add
         </button>
       </div>
+      <button
+        type="button"
+        onClick={openCleanup}
+        disabled={loading || cleanupLoading}
+        className="mb-6 w-full rounded-md border border-border px-2 py-1.5 text-xs hover:bg-surface disabled:opacity-50"
+      >
+        {cleanupLoading ? 'Loading cleanup…' : 'Clean up branches…'}
+      </button>
+
+      {cleanupOpen ? (
+        <div className="mb-6 rounded-md border border-border bg-surface p-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-xs font-medium">Cleanup candidates</p>
+            <button
+              type="button"
+              onClick={() => setCleanupOpen(false)}
+              className="text-[10px] text-muted hover:underline"
+            >
+              Close
+            </button>
+          </div>
+          <p className="mb-2 text-[10px] text-muted">
+            Merged into HEAD, or tracking a deleted remote branch. Current,{' '}
+            <code className="text-[10px]">main</code>, and{' '}
+            <code className="text-[10px]">master</code> are protected.
+          </p>
+          {cleanupLoading ? (
+            <p className="text-[10px] text-muted">Scanning…</p>
+          ) : cleanupList.length === 0 ? (
+            <p className="text-[10px] text-muted">No cleanup candidates.</p>
+          ) : (
+            <ul className="mb-2 max-h-40 space-y-1 overflow-y-auto">
+              {cleanupList.map((row) => (
+                <li key={row.name}>
+                  <label className="flex cursor-pointer items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={selectedCleanup.has(row.name)}
+                      onChange={() => toggleSelected(row.name)}
+                    />
+                    <span className="min-w-0 flex-1 truncate font-mono">
+                      {row.name}
+                    </span>
+                    <span className="shrink-0 text-[10px] text-muted">
+                      {row.reason}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            disabled={selectedCleanup.size === 0 || loading}
+            onClick={() => setPendingCleanupDelete(true)}
+            className="w-full rounded-md border border-danger/40 px-2 py-1.5 text-xs text-danger hover:bg-danger/10 disabled:opacity-50"
+          >
+            Delete selected ({selectedCleanup.size})
+          </button>
+        </div>
+      ) : null}
 
       <h3 className="mb-3 text-sm font-semibold">Tags</h3>
       <ul className="mb-4 max-h-48 space-y-1 overflow-y-auto">
@@ -114,6 +236,32 @@ export function BranchPanel() {
           onConfirm={() => {
             void dispatcher.deleteTag(pendingDelete);
             setPendingDelete(null);
+          }}
+        />
+      ) : null}
+
+      {pendingCleanupDelete ? (
+        <ConfirmDialog
+          title="Delete selected branches?"
+          message={`Delete ${selectedCleanup.size} local branch(es): ${[...selectedCleanup].join(', ')}? Merged branches use safe delete (-d); stale may need a force delete if git refuses.`}
+          confirmLabel="Delete"
+          onCancel={() => setPendingCleanupDelete(false)}
+          onConfirm={() => {
+            const names = [...selectedCleanup];
+            const forceNames = new Set(staleCandidates);
+            setPendingCleanupDelete(false);
+            void (async () => {
+              const soft = names.filter((n) => !forceNames.has(n));
+              const hard = names.filter((n) => forceNames.has(n));
+              if (soft.length > 0) {
+                await dispatcher.deleteBranches(soft, { force: false });
+              }
+              if (hard.length > 0) {
+                await dispatcher.deleteBranches(hard, { force: true });
+              }
+              setCleanupOpen(false);
+              setSelectedCleanup(new Set());
+            })();
           }}
         />
       ) : null}

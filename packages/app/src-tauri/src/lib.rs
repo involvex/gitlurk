@@ -447,6 +447,8 @@ pub fn run() {
             commands::git::git_pull,
             commands::git::git_push,
             commands::git::git_branch_list,
+            commands::git::git_branch_cleanup_candidates,
+            commands::git::git_branch_delete,
             commands::git::git_branch_create,
             commands::git::git_branch_checkout,
             commands::git::git_is_repo,

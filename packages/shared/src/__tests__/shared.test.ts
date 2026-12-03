@@ -249,6 +249,27 @@ describe('git per-file history channels', () => {
   });
 });
 
+describe('git branch cleanup channels', () => {
+  test('declares cleanup candidates and delete shapes', () => {
+    const candidatesReq = {
+      path: 'D:/repos/demo',
+    } satisfies IpcChannels['git:branch-cleanup-candidates'];
+    const candidatesRes = {
+      current: 'main',
+      merged: ['feat/done'],
+      stale: ['feat/gone'],
+    } satisfies IpcResponses['git:branch-cleanup-candidates'];
+    const deleteReq = {
+      path: 'D:/repos/demo',
+      name: 'feat/done',
+      force: false,
+    } satisfies IpcChannels['git:branch-delete'];
+    expect(candidatesReq.path).toBeTruthy();
+    expect(candidatesRes.merged).toContain('feat/done');
+    expect(deleteReq.force).toBe(false);
+  });
+});
+
 describe('github PR lifecycle channels', () => {
   test('declares merge-pr and update-pr request/response shapes', () => {
     const mergeChannel: IpcChannel = 'github:merge-pr';
