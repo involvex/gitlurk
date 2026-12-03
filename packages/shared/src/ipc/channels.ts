@@ -121,6 +121,7 @@ export interface IpcChannels {
     mode?: 'stage' | 'unstage' | 'discard';
   };
   'git:commit-amend': { path: string; message?: string };
+  'git:commit-fixup': { path: string; sha: string };
   'git:cherry-pick': { path: string; sha: string };
   'git:revert': { path: string; sha: string };
   'git:blob-content': {
@@ -398,6 +399,7 @@ export interface IpcResponses {
   'git:tag-delete': void;
   'git:apply-cached': void;
   'git:commit-amend': { hash: string };
+  'git:commit-fixup': { hash: string };
   'git:cherry-pick': void;
   'git:revert': void;
   'git:blob-content': { base64: string | null; sizeBytes: number | null };

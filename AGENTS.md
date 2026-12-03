@@ -333,3 +333,4 @@ See [ROADMAP.md](ROADMAP.md) (`## Now` is the next shippable item). Feature back
 - Microsoft Store product type is **EXE or MSI app** (submit the MSI); MSIX fights Explorer `reg import` shell verbs and the self-updater at `releases.gitlurk.dev`.
 - All-in-one install: `scripts/install.ps1` / `scripts/install.sh` (desktop MSI, optional `-Cli`/`--cli`, `-Extension`/`--extension`); release workflow uploads stable `gitlurk-extension.zip`.
 - History list window-renders ~40+overscan rows; `layoutCommitGraph` still runs on the full loaded prefix. `git status` uses one `-b --porcelain` call.
+- Fixup commits use `git commit --fixup=<sha>` via `git:commit-fixup` (staged index required); UI in History and Changes.

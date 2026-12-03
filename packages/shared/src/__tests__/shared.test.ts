@@ -218,6 +218,20 @@ describe('diff/merge presets', () => {
   });
 });
 
+describe('git fixup channel', () => {
+  test('declares commit-fixup request/response shapes', () => {
+    const channel: IpcChannel = 'git:commit-fixup';
+    expect(channel).toBe('git:commit-fixup');
+    const req = {
+      path: 'D:/repos/demo',
+      sha: 'abcdef1',
+    } satisfies IpcChannels['git:commit-fixup'];
+    const res = { hash: 'fedcba9' } satisfies IpcResponses['git:commit-fixup'];
+    expect(req.sha).toHaveLength(7);
+    expect(res.hash).toBeTruthy();
+  });
+});
+
 describe('github PR lifecycle channels', () => {
   test('declares merge-pr and update-pr request/response shapes', () => {
     const mergeChannel: IpcChannel = 'github:merge-pr';

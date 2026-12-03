@@ -471,6 +471,7 @@ pub fn run() {
             commands::git::git_tag_delete,
             commands::git::git_apply_cached,
             commands::git::git_commit_amend,
+            commands::git::git_commit_fixup,
             commands::git::git_cherry_pick,
             commands::git::git_revert,
             commands::git::git_blob_content,

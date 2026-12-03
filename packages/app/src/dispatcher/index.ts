@@ -2508,6 +2508,25 @@ export const dispatcher = {
     }
   },
 
+  async fixupCommit(sha: string) {
+    const path = getStore().activeRepoPath;
+    if (!path) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:commit-fixup', { path, sha });
+      getStore().setCommitMessage('');
+      await dispatcher.refreshStatus();
+      await dispatcher.refreshCommitLog();
+      getStore().showToast(`Fixup created for ${sha.slice(0, 7)}`);
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Fixup commit failed',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
   async cherryPick(sha: string) {
     const path = getStore().activeRepoPath;
     if (!path) return;
