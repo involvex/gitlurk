@@ -151,6 +151,7 @@ export function ChangesView() {
   const fileMenuItems = useMemo<ContextMenuItem[]>(() => {
     const toolItems = menuItemsForTools(externalTools, 'file');
     const items: ContextMenuItem[] = [
+      { id: 'history', label: 'View file history' },
       { id: 'explorer', label: 'Open in Explorer' },
       { id: 'terminal', label: 'Open in Terminal' },
     ];
@@ -353,7 +354,9 @@ export function ChangesView() {
         items={fileMenuItems}
         onSelect={(id, file) => {
           const absolute = joinRepoPath(activeRepoPath, file);
-          if (id === 'explorer') {
+          if (id === 'history') {
+            dispatcher.openFileHistory(file);
+          } else if (id === 'explorer') {
             void dispatcher.revealInExplorer(absolute);
           } else if (id === 'terminal') {
             void dispatcher.openTerminalAt(absolute);

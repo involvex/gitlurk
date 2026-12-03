@@ -232,6 +232,23 @@ describe('git fixup channel', () => {
   });
 });
 
+describe('git per-file history channels', () => {
+  test('declares optional file on log and show', () => {
+    const logReq = {
+      path: 'D:/repos/demo',
+      limit: 80,
+      file: 'src/app.ts',
+    } satisfies IpcChannels['git:log'];
+    const showReq = {
+      path: 'D:/repos/demo',
+      sha: 'abcdef12',
+      file: 'src/app.ts',
+    } satisfies IpcChannels['git:show'];
+    expect(logReq.file).toBe('src/app.ts');
+    expect(showReq.file).toBe('src/app.ts');
+  });
+});
+
 describe('github PR lifecycle channels', () => {
   test('declares merge-pr and update-pr request/response shapes', () => {
     const mergeChannel: IpcChannel = 'github:merge-pr';

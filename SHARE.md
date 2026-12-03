@@ -28,6 +28,8 @@ Mute noisy repositories under Settings → General **Per-repository notification
 
 Stage a tweak and create a **fixup!** commit from History (**Fixup**) or Changes (pick a target SHA → **Create fixup**), then fold with `rebase --autosquash` when you are ready.
 
+Right-click a file in Overview or Changes → **View file history** to open History filtered to commits that touched that path (clear the filter from the History banner).
+
 All-in-one install: `pwsh -File scripts/install.ps1 -All` (or `bash scripts/install.sh --all`) installs the desktop app plus optional CLI and browser extension; Settings → General also links the extension zip. Try it in the latest build: https://github.com/involvex/gitlurk
 
 ## Free channels (pick one)

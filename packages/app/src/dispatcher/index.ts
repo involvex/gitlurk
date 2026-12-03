@@ -1082,6 +1082,9 @@ export const dispatcher = {
   async selectRepo(path: string) {
     getStore().setActiveRepo(path);
     getStore().touchRepo(path);
+    getStore().setCommitLogFile(null);
+    getStore().setSelectedCommitSha(null);
+    getStore().setCommitDiff(null);
     await persistRepos();
     await syncRepoWatcher(path);
     await dispatcher.refreshStatus();
@@ -2384,9 +2387,10 @@ export const dispatcher = {
     if (!path) return;
     const store = getStore();
     const limit = store.commitLogLimit;
+    const file = store.commitLogFile ?? undefined;
     store.setCommitLogLoading(true);
     try {
-      const { entries } = await ipcInvoke('git:log', { path, limit });
+      const { entries } = await ipcInvoke('git:log', { path, limit, file });
       store.setCommitLog(entries);
       store.setCommitLogHasMore(entries.length >= limit && limit < 2000);
     } catch {
@@ -2407,11 +2411,13 @@ export const dispatcher = {
     const store = getStore();
     if (store.commitLogLoading || !store.commitLogHasMore) return;
     const nextLimit = Math.min(store.commitLogLimit + 80, 2000);
+    const file = store.commitLogFile ?? undefined;
     store.setCommitLogLoading(true);
     try {
       const { entries } = await ipcInvoke('git:log', {
         path,
         limit: nextLimit,
+        file,
       });
       store.setCommitLog(entries);
       store.setCommitLogLimit(nextLimit);
@@ -2427,14 +2433,43 @@ export const dispatcher = {
     }
   },
 
+  openFileHistory(file: string) {
+    const relative = file.trim().replace(/\\/g, '/');
+    if (!relative || relative.includes('..')) {
+      getStore().setError('Invalid file path for history');
+      return;
+    }
+    const store = getStore();
+    store.setCommitLogFile(relative);
+    store.setCommitLogLimit(80);
+    store.setCommitLogHasMore(false);
+    store.setSelectedCommitSha(null);
+    store.setCommitDiff(null);
+    store.setWorkspaceTab('history');
+    store.setAppMode('workspace');
+    void dispatcher.refreshCommitLog();
+  },
+
+  clearFileHistory() {
+    const store = getStore();
+    if (!store.commitLogFile) return;
+    store.setCommitLogFile(null);
+    store.setCommitLogLimit(80);
+    store.setCommitLogHasMore(false);
+    store.setSelectedCommitSha(null);
+    store.setCommitDiff(null);
+    void dispatcher.refreshCommitLog();
+  },
+
   async loadCommitDiff(sha: string) {
     const path = getStore().activeRepoPath;
     if (!path) return;
+    const file = getStore().commitLogFile ?? undefined;
     getStore().setSelectedCommitSha(sha);
     getStore().setCommitDiffLoading(true);
     getStore().setCommitDiff(null);
     try {
-      const diff = await ipcInvoke('git:show', { path, sha });
+      const diff = await ipcInvoke('git:show', { path, sha, file });
       getStore().setCommitDiff(diff);
     } catch (error) {
       getStore().setError(

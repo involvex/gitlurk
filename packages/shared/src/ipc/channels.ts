@@ -110,8 +110,8 @@ export interface IpcChannels {
   'git:remote-ahead': { path: string };
   'git:add': { path: string; files?: string[] };
   'git:reset': { path: string; files: string[] };
-  'git:log': { path: string; limit?: number; range?: string };
-  'git:show': { path: string; sha: string };
+  'git:log': { path: string; limit?: number; range?: string; file?: string };
+  'git:show': { path: string; sha: string; file?: string };
   'git:tag-list': { path: string };
   'git:tag-create': { path: string; name: string; message?: string };
   'git:tag-delete': { path: string; name: string };

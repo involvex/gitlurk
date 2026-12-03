@@ -736,6 +736,7 @@ impl GitService {
         dir: &Path,
         limit: u32,
         range: Option<&str>,
+        file: Option<&str>,
     ) -> Result<Vec<CommitLogEntry>, String> {
         let limit = limit.max(1).min(2000).to_string();
         let mut args = vec![
@@ -751,6 +752,11 @@ impl GitService {
             if !trimmed.is_empty() {
                 args.push(trimmed.to_string());
             }
+        }
+        if let Some(f) = file {
+            let validated = validate_repo_relative_file(f)?;
+            args.push("--".to_string());
+            args.push(validated.to_string());
         }
         let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
         let output = self.exec(&arg_refs, dir)?;
@@ -782,8 +788,23 @@ impl GitService {
         Ok(entries)
     }
 
-    pub fn show_commit(&self, dir: &Path, sha: &str) -> Result<DiffResult, String> {
-        let output = self.exec(&["show", "--format=", sha], dir)?;
+    pub fn show_commit(
+        &self,
+        dir: &Path,
+        sha: &str,
+        file: Option<&str>,
+    ) -> Result<DiffResult, String> {
+        if !sha.chars().all(|c| c.is_ascii_hexdigit()) || sha.len() < 4 {
+            return Err("Invalid commit SHA".into());
+        }
+        let mut args = vec!["show".to_string(), "--format=".to_string(), sha.to_string()];
+        if let Some(f) = file {
+            let validated = validate_repo_relative_file(f)?;
+            args.push("--".to_string());
+            args.push(validated.to_string());
+        }
+        let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+        let output = self.exec(&arg_refs, dir)?;
         let exit = output.status.code();
         if !output.status.success() && exit != Some(1) {
             return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
@@ -982,6 +1003,25 @@ fn find_system_git() -> Option<PathBuf> {
     }
 }
 
+/// Reject absolute paths and `..` so pathspecs stay inside the repo worktree.
+fn validate_repo_relative_file(file: &str) -> Result<&str, String> {
+    let trimmed = file.trim();
+    if trimmed.is_empty() {
+        return Err("File path is empty".into());
+    }
+    if trimmed.contains('\0') {
+        return Err("File path contains NUL".into());
+    }
+    let path = Path::new(trimmed);
+    if path.is_absolute() {
+        return Err("File path must be relative to the repository".into());
+    }
+    if path.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return Err("File path must not contain ..".into());
+    }
+    Ok(trimmed)
+}
+
 /// Parse `git status -b --porcelain` header after the `## ` prefix.
 /// Examples: `main`, `main...origin/main`, `main...origin/main [ahead 1]`,
 /// `HEAD (no branch)`.
@@ -1025,7 +1065,7 @@ fn find_bundled_git(extra_paths: &[PathBuf]) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_status_branch_header;
+    use super::{parse_status_branch_header, validate_repo_relative_file};
 
     #[test]
     fn parses_plain_branch() {
@@ -1051,5 +1091,19 @@ mod tests {
     #[test]
     fn parses_detached_head() {
         assert_eq!(parse_status_branch_header("HEAD (no branch)"), "");
+    }
+
+    #[test]
+    fn accepts_relative_file() {
+        assert_eq!(
+            validate_repo_relative_file("src/lib/foo.ts").unwrap(),
+            "src/lib/foo.ts"
+        );
+    }
+
+    #[test]
+    fn rejects_parent_dir_file() {
+        assert!(validate_repo_relative_file("../secret").is_err());
+        assert!(validate_repo_relative_file("a/../../b").is_err());
     }
 }
