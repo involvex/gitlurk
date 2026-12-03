@@ -4,6 +4,17 @@ All notable changes to GitLurk Desktop.
 
 ## [Unreleased]
 
+- fix(app): address workflow viewer review and prettier ([595b7cd](https://github.com/involvex/gitlurk/commit/595b7cd))
+- feat(app): add workflow YAML viewer, run filters, and CI failure notifies ([9a058d6](https://github.com/involvex/gitlurk/commit/9a058d6))
+- fix(plugins): remove duplicate AGENTS note and fix Prettier ([e4b1e85](https://github.com/involvex/gitlurk/commit/e4b1e85))
+- feat(plugins): wire contributed commands into host, palette, and panel ([e1cc943](https://github.com/involvex/gitlurk/commit/e1cc943))
+- feat(app): add merged and stale branch cleanup in Branch panel ([91a2a3a](https://github.com/involvex/gitlurk/commit/91a2a3a))
+- feat(app): add per-file commit history from Overview and Changes ([cc17aa7](https://github.com/involvex/gitlurk/commit/cc17aa7))
+- feat(app): add fixup commits from History and Changes ([d716c1c](https://github.com/involvex/gitlurk/commit/d716c1c))
+
+## [v0.1.10](https://github.com/involvex/gitlurk/releases/tag/v0.1.10) - 2026-12-03
+
+- v0.1.10 ([f37da81](https://github.com/involvex/gitlurk/commit/f37da81))
 - feat(app): add all-in-one installers, extension settings link, and perf pass ([1634791](https://github.com/involvex/gitlurk/commit/1634791))
 - feat(app): add per-repository notification mute preferences ([f4129c8](https://github.com/involvex/gitlurk/commit/f4129c8))
 - feat(app): add git diff/merge tool presets in Settings ([a77b46c](https://github.com/involvex/gitlurk/commit/a77b46c))
