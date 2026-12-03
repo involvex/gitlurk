@@ -125,7 +125,8 @@ fn fetch_gitignore_templates(manifest_dir: &Path) -> Result<(), Box<dyn std::err
     let mut downloaded = 0;
     for i in 0..archive.len() {
         let mut file = archive.by_index(i)?;
-        let name = file.name().to_string();
+        // zip 9+: name() validates UTF-8 and returns Result
+        let name = file.name()?.to_string();
 
         // Skip directories
         if file.is_dir() {

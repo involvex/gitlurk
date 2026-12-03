@@ -65,7 +65,7 @@ export function parseAppUrl(raw: string): UrlAction {
 }
 
 export function buildOpenRepoUrl(repoUrl: string, branch?: string): string {
-  const base = `gitlurk://openRepo/${repoUrl}`;
+  const base = `gitlurk://openRepo/${encodeURIComponent(repoUrl)}`;
   return branch ? `${base}?branch=${encodeURIComponent(branch)}` : base;
 }
 

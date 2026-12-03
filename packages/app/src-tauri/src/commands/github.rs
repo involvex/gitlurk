@@ -281,13 +281,22 @@ pub fn github_list_feed(state: State<'_, AppState>) -> Result<serde_json::Value,
         .clone()
         .ok_or_else(|| "Could not resolve GitHub username".to_string())?;
 
+    let mut feed_url = reqwest::Url::parse("https://api.github.com")
+        .map_err(|e| e.to_string())?;
+    {
+        let mut segments = feed_url
+            .path_segments_mut()
+            .map_err(|_| "GitHub API base URL cannot be a base".to_string())?;
+        segments.push("users");
+        segments.push(&username);
+        segments.push("received_events");
+    }
+    feed_url
+        .query_pairs_mut()
+        .append_pair("per_page", "40");
+
     let client = github_client();
-    let request = auth_headers(
-        client.get(format!(
-            "https://api.github.com/users/{username}/received_events?per_page=40"
-        )),
-        Some(&token),
-    );
+    let request = auth_headers(client.get(feed_url), Some(&token));
 
     let response = request.send().map_err(|e| e.to_string())?;
     if !response.status().is_success() {
