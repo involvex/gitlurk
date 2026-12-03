@@ -4,7 +4,24 @@ All notable changes to GitLurk Desktop.
 
 ## [Unreleased]
 
-- docs(roadmap): refresh suggestions roadmap with verified v0.2.x backlog and corrected status/stats
+- feat(app): add all-in-one installers, extension settings link, and perf pass ([1634791](https://github.com/involvex/gitlurk/commit/1634791))
+- feat(app): add per-repository notification mute preferences ([f4129c8](https://github.com/involvex/gitlurk/commit/f4129c8))
+- feat(app): add git diff/merge tool presets in Settings ([a77b46c](https://github.com/involvex/gitlurk/commit/a77b46c))
+- feat(app): add GPG signing config toggles in Developer panel ([06351ea](https://github.com/involvex/gitlurk/commit/06351ea))
+- feat(app): add file-type icons to the overview tree ([f44e275](https://github.com/involvex/gitlurk/commit/f44e275))
+- feat(app): add file search to the command palette ([daf6bbb](https://github.com/involvex/gitlurk/commit/daf6bbb))
+- feat(app): wire screenshot capture to save dialog ([6ac55ae](https://github.com/involvex/gitlurk/commit/6ac55ae))
+- feat(app): add gh config get in Developer panel ([f4e8203](https://github.com/involvex/gitlurk/commit/f4e8203))
+- feat(app): add raw unified PR diff toggle ([e522137](https://github.com/involvex/gitlurk/commit/e522137))
+- style: prettier-format suggestions.md ([de852a0](https://github.com/involvex/gitlurk/commit/de852a0))
+- feat(app): add PR suggested-change comments ([aa253b0](https://github.com/involvex/gitlurk/commit/aa253b0))
+- style(app): prettier-format dispatcher loadOlderCommits ([fca0419](https://github.com/involvex/gitlurk/commit/fca0419))
+- feat(app): load older commits in history ([a712d0f](https://github.com/involvex/gitlurk/commit/a712d0f))
+- docs(roadmap): refresh verified backlog and correct suggestion statuses ([8be72f9](https://github.com/involvex/gitlurk/commit/8be72f9))
+
+## [v0.1.9](https://github.com/involvex/gitlurk/releases/tag/v0.1.9) - 2026-11-28
+
+- v0.1.9 ([d4de2c4](https://github.com/involvex/gitlurk/commit/d4de2c4))
 - fix(shared): clear unused-var lint in channel shape test ([6f5d85b](https://github.com/involvex/gitlurk/commit/6f5d85b))
 - feat(app): merge, close, and reopen PRs from the detail view ([176176f](https://github.com/involvex/gitlurk/commit/176176f))
 
