@@ -4,14 +4,14 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Now
 
-- [ ] Remaining v0.2.0 rows in `suggestions.md` (workflow YAML viewer, CI-failure notifications)
+- [ ] Microsoft Store EXE/MSI submission (privacy policy, age rating, screenshots; MSI from releases; hide/disable self-updater for Store build if certification requires)
 
 ## Later
 
+- [ ] Share workflow YAML viewer + CI-failure notifications: free announcement draft in SHARE.md
 - [ ] Share plugin-contributed commands: free announcement draft in SHARE.md
 - [ ] Share branch cleanup: free announcement draft in SHARE.md
 - [ ] Share per-file history: free announcement draft in SHARE.md
-- [ ] Microsoft Store EXE/MSI submission (privacy policy, age rating, screenshots; MSI from releases; hide/disable self-updater for Store build if certification requires)
 - [ ] Share History Load older: free announcement draft in SHARE.md
 - [ ] Share PR suggested changes: free announcement draft in SHARE.md
 - [ ] Share raw unified PR diff toggle: free announcement draft in SHARE.md
@@ -27,6 +27,7 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Done
 
+- [x] #10 Workflow YAML viewer + CI-failure notifications — CI dialog Workflow tab + run filters; fetch poll OS notify on newly failed runs
 - [x] #52 Plugin-contributed commands — manifest `contributes.commands` listed/invoked via host; Plugins panel + palette
 - [x] #45 Branch cleanup (merged/stale) — Branch panel cleanup candidates + delete; protects current/main/master
 - [x] #44 Per-file history — `git:log`/`git:show` `file` pathspec; Overview/Changes context menu → History filter

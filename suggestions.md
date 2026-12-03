@@ -28,8 +28,8 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 | 44  | Per-file history — ✅ DONE                  | S      | `git:log`/`git:show` take `file?`; History banner + Overview/Changes "View file history"                                          | Relative path only; graph lanes may be sparse              |
 | 45  | Branch cleanup (merged/stale) — ✅ DONE     | S      | `git:branch-cleanup-candidates` + `git:branch-delete`; Branch panel cleanup UI                                                    | Protects current/main/master; stale uses `-D`              |
 | 52  | Plugin-contributed commands — ✅ DONE       | S–M    | Host validates `contributes.commands`; list-installed returns them; Plugins panel + palette invoke by method id                   | Example plugin reads JSON stdin; Bun required on PATH      |
-| 10  | Workflow YAML viewer + run filters          | S–M    | `fs:list-dir`/`fs:read-file` can read `.github/workflows/*.yml`; `GhRunWatchDialog` tabs exist                                    | Add workflow/status filter UI and file viewer tab          |
-| —   | CI-failure desktop notifications _(new)_    | S      | Existing 60s notification polling + `sendNotification` in dispatcher; CI run data already fetched                                 | Detect new failed runs; no new Rust command required       |
+| 10  | Workflow YAML viewer + run filters — ✅ DONE | S–M    | CI dialog Workflow tab loads `.github/workflows`; filters on dialog / PR Checks / Developer runs                                  | Matches `name:` or filename stem                           |
+| —   | CI-failure desktop notifications — ✅ DONE  | S      | Fetch poll `notify` compares previous `ciRuns` and OS-notifies newly failed/timed_out runs                                        | Respects per-repo `notificationsEnabled`                   |
 
 ### v0.2.1 — Git depth (small, well-understood Rust commands)
 
@@ -190,7 +190,7 @@ Add issue tracking integration:
 - Assign labels, milestones, and assignees
 - Close/reopen issues
 
-### 10. GitHub Actions Workflow Viewer — 🟡 PARTIAL
+### 10. GitHub Actions Workflow Viewer — ✅ DONE
 
 **Priority: High** | **Complexity: Medium**
 
@@ -201,8 +201,9 @@ A dedicated CI/CD panel beyond the current "watch run" feature:
 - Re-run failed workflows
 - View workflow file content
 
-> **Have:** run list, structured job/step breakdown with timing, live log tab, and re-run failed jobs (`GhRunWatchDialog.tsx`, `dev:gh-run-view`, `dev:gh-run-rerun --failed`).
-> **Missing:** workflow YAML viewer, workflow/run filters.
+> Implemented: Workflow YAML tab in `GhRunWatchDialog` (match by `name:` / stem /
+> picker via `fs:list-dir`/`fs:read-file`); workflow/status filters on the CI dialog,
+> PR Checks, and Developer run list; `dev:gh-run-list` includes `conclusion`.
 
 ### 11. Code Review in App — 🟡 PARTIAL
 
@@ -548,7 +549,8 @@ Enhance the notification system:
 - Notification preferences per repo
 
 > **Have:** OS notifications on new unread notifications, tray menu; sound preference persisted in Rust `Settings` with WebAudio playback (`playNotificationSound`); **per-repo mute** via `notificationsEnabled` on `RepoEntry` (Settings → General list + sidebar context menu). Muted repos skip fetch ahead/behind OS notify; GitHub poll skips threads whose `owner/repo` matches a muted repo’s cached `githubFullName`.
-> **Missing:** finer-grained prefs (PRs vs CI only); CI-failure desktop notifications (separate backlog row).
+> **Have:** CI-failure desktop notifications on fetch poll when a run newly becomes `failure`/`timed_out` (respects per-repo mute).
+> **Missing:** finer-grained prefs (PRs vs CI only).
 
 ### 38. Export/Import Settings — ✅ DONE
 
