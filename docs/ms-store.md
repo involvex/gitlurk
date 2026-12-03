@@ -1,8 +1,8 @@
 # Microsoft Store — EXE/MSI submission prep
 
-GitLurk Desktop is listed as an **EXE or MSI app** (not MSIX). Submit the
-**MSI** from GitHub Releases. MSIX fights Explorer `reg import` shell verbs and
-the self-updater used by non-Store builds.
+GitLurk Desktop is listed as an **EXE or MSI app** (not MSIX). Prefer submitting
+the **MSI**. MSIX fights Explorer `reg import` shell verbs and the self-updater
+used by non-Store builds.
 
 ## Artifacts
 
@@ -21,17 +21,132 @@ By default the script sets `CARGO_TARGET_DIR` to
 The MSI is printed at the end; typically
 `$env:CARGO_TARGET_DIR/release/bundle/msi/*.msi`.
 
+### Package URL (Partner Center “no redirects”)
+
+GitHub `releases/download/...` URLs **302-redirect** to
+`objects.githubusercontent.com`. Partner Center rejects that.
+
+**Use GitHub Pages** (preferred for Store listing). Release Windows and
+**Deploy GitHub Pages** publish the MSI under
+`https://involvex.github.io/gitlurk/installers/` (no `releases/download`
+redirect). Humans can keep using GitHub Releases; Partner Center should use
+Pages.
+
+Stable URLs (after Pages is enabled: Settings → Pages → Source: **GitHub
+Actions**, then run **Deploy GitHub Pages** for tag `v0.1.11` or cut a new
+`v*` release):
+
+| Asset                | URL                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| Package (latest MSI) | `https://involvex.github.io/gitlurk/installers/latest.msi`                           |
+| Package (v0.1.11)    | `https://involvex.github.io/gitlurk/installers/GitLurk.Desktop_0.1.11_x64_en-US.msi` |
+| License terms        | `https://involvex.github.io/gitlurk/LICENSE.txt`                                     |
+| Privacy policy       | `https://involvex.github.io/gitlurk/privacy/`                                        |
+| Store paste helper   | `https://involvex.github.io/gitlurk/store/`                                          |
+
+Prefer a **Store-build** MSI when you have one hosted there; until then the
+release MSI on Pages is fine for the package URL field. Optional alternate
+hosts (`releases.gitlurk.dev`, Blob, R2) still work if they serve the file
+with no Partner-Center-visible redirect chain.
+
+---
+
+## Partner Center — what to type (English listing)
+
+Use these values; adjust only if your listing identity differs.
+
+### Store listing
+
+| Field                                       | Put this                                                                                                                                                               |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Product name**                            | `GitLurk Desktop` (not “GitHub”)                                                                                                                                       |
+| **Description** (full)                      | See “Full description” below                                                                                                                                           |
+| **What’s new in this version**              | User-facing bullets for **this** Store build — not raw `feat(app):` commits. See sample below                                                                          |
+| **Product features**                        | One feature per line (see below)                                                                                                                                       |
+| **Screenshots**                             | Desktop screenshots of GitLurk UI (History / Changes / PRs). Avoid secrets                                                                                             |
+| **Store logos / 1:1 box art**               | App icon (green branch mark is fine if that is your brand mark)                                                                                                        |
+| **Short description**                       | `Windows-focused Git client with PRs, CI, notifications, AI commits, and a terminal.` (keep under Store char limit; do not paste the long README sentence twice)       |
+| **Additional search terms / Keywords**      | Prefer: `git`, `git client`, `gitlurk`, `pull request`, `github actions`, `windows git`. Avoid trademark-heavy terms like `github desktop` if certification flags them |
+| **Copyright / Developed by**                | `© 2026 involvex` (or your legal publisher name)                                                                                                                       |
+| **Applicable license terms** (**required**) | `https://involvex.github.io/gitlurk/LICENSE.txt` (MIT; do **not** use a github.com blob/HTML URL)                                                                      |
+| **Privacy policy URL**                      | `https://involvex.github.io/gitlurk/privacy/` (source: `docs/privacy.md`)                                                                                              |
+| **Support / contact**                       | `https://github.com/involvex/gitlurk/issues`                                                                                                                           |
+| **Website** (if asked)                      | `https://involvex.github.io/gitlurk/` or `https://github.com/involvex/gitlurk`                                                                                         |
+
+#### Full description (paste)
+
+```text
+GitLurk Desktop is a Windows-focused Git client for day-to-day work on local
+repositories and GitHub projects.
+
+• Stage, commit, pull, push, stash, and browse history with a branch graph
+• Review pull requests in-app: diffs, line comments, suggest-change, merge
+• Watch GitHub Actions runs, filter workflows, and open workflow YAML
+• Desktop notifications for fetch status and newly failed CI (per-repo mute)
+• Optional AI commit messages (bring your own provider key)
+• Embedded terminal and command palette (including file search)
+
+Built with Tauri 2, React, and TypeScript. Updates for the Microsoft Store
+build are delivered through the Store (no separate self-updater).
+```
+
+#### Product features (one per line)
+
+```text
+Local Git status, stage, commit, pull, push, and stash
+Commit history with branch graph and per-file history
+Pull request review, comments, and merge in-app
+GitHub Actions run monitoring and workflow YAML viewer
+Desktop notifications with per-repository mute
+Optional AI-assisted commit messages
+Embedded terminal and command palette
+```
+
+#### What’s new (sample for current Store push)
+
+```text
+• Workflow YAML viewer and CI run filters
+• Desktop notifications when a CI run newly fails
+• Plugin-contributed commands in the palette
+• Branch cleanup for merged and stale local branches
+• Per-file history from Overview and Changes
+• Microsoft Store build path with Store-managed updates
+```
+
+### Packages page
+
+| Field                                 | Put this                                                                                                                                                                                              |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **App type**                          | **MSI** (preferred over EXE / NSIS setup)                                                                                                                                                             |
+| **Package URL**                       | `https://involvex.github.io/gitlurk/installers/latest.msi` (or the versioned `…/installers/GitLurk.Desktop_<ver>_x64_en-US.msi`). Do **not** use `github.com/.../releases/download/...`               |
+| **Architecture**                      | **x64** (required — select it)                                                                                                                                                                        |
+| **Installer runs in silent mode…**    | For MSI: leave unchecked unless you document silent install; Store MSI installs are typically handled via `msiexec`. If Partner Center insists on silent EXE semantics, switch package type carefully |
+| **Languages**                         | English (`en-US`) matches the MSI `en-US` build                                                                                                                                                       |
+| **Installer handling / return codes** | Optional for MSI. If required for EXE, map common NSIS/MSI codes (0 success, 1602 cancel, 1638 already installed, etc.) per Microsoft’s EXE guidance                                                  |
+
+### Properties / age ratings / hardware
+
+| Field                                  | Put this                                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **Category**                           | Developer tools                                                                           |
+| **Age ratings**                        | Complete the IARC questionnaire (no violence / gambling / etc. for this app)              |
+| **Minimum hardware**                   | PC; Windows 10 version 1809 or later; x64; ~200 MB free disk (adjust after measuring MSI) |
+| **Recommended hardware**               | Same as minimum; display ≥ 1280×720                                                       |
+| **System capabilities / declarations** | Internet client (GitHub / optional AI); uses local filesystem for repos you open          |
+
 ## Partner Center checklist
 
-- [ ] Product type: **EXE or MSI app**
-- [ ] Package: Store-build MSI (or release MSI if certification accepts updater-off note)
-- [ ] Privacy policy URL: publish `docs/privacy.md` (or a rendered copy) on the website / GitHub Pages and paste the HTTPS URL
+- [ ] Product type: **EXE or MSI app** → submit **MSI**
+- [ ] Product name is **GitLurk Desktop** (not GitHub)
+- [ ] Package URL does **not** redirect
+- [ ] Architecture **x64** selected
+- [ ] Applicable license terms URL = `https://involvex.github.io/gitlurk/LICENSE.txt`
+- [ ] Privacy policy URL = `https://involvex.github.io/gitlurk/privacy/`
 - [ ] Age rating questionnaire completed
-- [ ] Store listing: short description, full description, search terms
-- [ ] Screenshots (Windows desktop): at least one 1366×768 or Store-required size showing the main window
-- [ ] Support / contact URL (repo Issues or site)
-- [ ] Declare network capabilities used (GitHub, optional updater host for non-Store, optional AI)
-- [ ] Confirm Store build does **not** call the self-updater (`GITLURK_STORE_BUILD` / `store` Cargo feature)
+- [ ] Store listing: short + full description + features + what’s new (user-facing)
+- [ ] Screenshots (Windows desktop)
+- [ ] Support / contact URL
+- [ ] Confirm Store build does **not** call the self-updater (`store` Cargo feature / `build-store.ps1`)
 
 ## Store vs GitHub channel
 

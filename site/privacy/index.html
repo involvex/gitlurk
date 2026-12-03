@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy Policy — GitLurk Desktop</title>
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body>
+    <header>
+      <strong>GitLurk Desktop</strong>
+      <nav>
+        <a href="../">Home</a>
+        <a href="../privacy/">Privacy</a>
+        <a href="../license/">License</a>
+        <a href="../store/">Store listing</a>
+        <a href="../installers/">Installers</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Privacy Policy — GitLurk Desktop</h1>
+      <p class="muted">
+        <strong>Last updated:</strong> 2026-12-03<br />
+        <strong>Product:</strong> GitLurk Desktop
+        (<code>dev.gitlurk.desktop</code>)<br />
+        <strong>Publisher:</strong> involvex / GitLurk
+      </p>
+      <p>
+        This policy describes what GitLurk Desktop does with data on your
+        Windows PC and when talking to third-party services. It is intended for
+        Microsoft Store listing and in-app / website linking.
+      </p>
+
+      <h2>Summary</h2>
+      <ul>
+        <li>
+          GitLurk is a local Git / GitHub client. Repository contents stay on
+          your machine unless you push them with Git or open them on GitHub.
+        </li>
+        <li>
+          Optional GitHub sign-in uses OAuth device flow; tokens are stored in
+          the Windows Credential Manager, not in the renderer.
+        </li>
+        <li>
+          Optional cloud AI providers (when you paste an API key) send only the
+          prompts you trigger (for example commit-message drafts).
+        </li>
+        <li>
+          The Microsoft Store build does not use the GitLurk self-updater; Store
+          updates apply through the Store.
+        </li>
+      </ul>
+
+      <h2>Data we process locally</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Data</th>
+            <th>Where</th>
+            <th>Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Repository paths, pins, UI prefs</td>
+            <td>App data under your Windows profile</td>
+            <td>Remember open repos and settings</td>
+          </tr>
+          <tr>
+            <td>Git working tree / history</td>
+            <td>Your chosen folders</td>
+            <td>Status, diffs, commits you initiate</td>
+          </tr>
+          <tr>
+            <td>Terminal / PTY output</td>
+            <td>In-memory / UI</td>
+            <td>Show command output you run</td>
+          </tr>
+          <tr>
+            <td>Screenshots you capture</td>
+            <td>Path you choose</td>
+            <td>Save PNG after you pick a folder</td>
+          </tr>
+          <tr>
+            <td>Plugin installs</td>
+            <td>Local plugins directory</td>
+            <td>Run opted-in plugins</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        We do not upload your repository files to GitLurk servers. There is no
+        GitLurk cloud sync of source code.
+      </p>
+
+      <h2>GitHub</h2>
+      <p>When you sign in:</p>
+      <ul>
+        <li>Authentication uses GitHub’s OAuth device flow.</li>
+        <li>
+          Access tokens are stored via the OS keyring (Windows Credential
+          Manager).
+        </li>
+        <li>
+          The app calls GitHub APIs /
+          <code>gh</code> for features you use (PRs, notifications, Actions
+          runs, etc.).
+        </li>
+      </ul>
+      <p>GitHub’s own privacy policy applies to data you send to github.com.</p>
+
+      <h2>Optional AI providers</h2>
+      <p>If you configure an OpenCode or Kilo API key:</p>
+      <ul>
+        <li>The key is stored in the OS keyring.</li>
+        <li>
+          Requests go only when you invoke AI actions (for example generate
+          commit message).
+        </li>
+        <li>
+          Diff/status snippets may be included in those requests as needed for
+          the feature.
+        </li>
+      </ul>
+      <p>
+        Disable AI features and remove keys if you do not want this traffic.
+      </p>
+
+      <h2>Updates</h2>
+      <ul>
+        <li>
+          <strong>GitHub / website builds:</strong> may check
+          <code>https://releases.gitlurk.dev/latest.json</code> for updates
+          (signed).
+        </li>
+        <li>
+          <strong>Microsoft Store builds:</strong> self-updater is disabled;
+          install updates from the Store.
+        </li>
+      </ul>
+
+      <h2>Network endpoints (typical)</h2>
+      <p>
+        Depending on features you use:
+        <code>github.com</code> / GitHub API,
+        <code>releases.gitlurk.dev</code> (non-Store updates), AI provider
+        endpoints you configure, and URLs you open via “Open in browser”.
+      </p>
+
+      <h2>Children</h2>
+      <p>GitLurk Desktop is not directed at children under 13.</p>
+
+      <h2>Contact</h2>
+      <p>
+        For privacy questions about this app, open an issue at
+        <a href="https://github.com/involvex/gitlurk"
+          >https://github.com/involvex/gitlurk</a
+        >
+        or contact the publisher through Partner Center.
+      </p>
+
+      <h2>Changes</h2>
+      <p>
+        We may update this policy when features change. The “Last updated” date
+        above will change when this document is revised in the repository.
+        Source of truth:
+        <a href="https://github.com/involvex/gitlurk/blob/main/docs/privacy.md"
+          ><code>docs/privacy.md</code></a
+        >.
+      </p>
+    </main>
+    <footer>MIT © involvex / GitLurk</footer>
+  </body>
+</html>

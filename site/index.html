@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GitLurk Desktop</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <strong>GitLurk Desktop</strong>
+      <nav>
+        <a href="./">Home</a>
+        <a href="./privacy/">Privacy</a>
+        <a href="./license/">License</a>
+        <a href="./store/">Store listing</a>
+        <a href="./installers/">Installers</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Windows-focused Git client</h1>
+      <p>
+        Pull Requests, CI monitoring, notifications, AI commit messages, and an
+        embedded terminal. Built with Tauri 2, React, and TypeScript.
+      </p>
+      <div class="card">
+        <h2>Download (Microsoft Store package URL)</h2>
+        <p class="muted">
+          Partner Center needs a direct HTTPS MSI URL. Use the installer link
+          below (GitHub Pages), not
+          <code>github.com/.../releases/download/...</code>.
+        </p>
+        <p>
+          Latest hosted MSI:
+          <a id="msi-link" href="./installers/latest.msi"
+            ><code>installers/latest.msi</code></a
+          >
+        </p>
+        <p class="muted">
+          Versioned files also live under
+          <a href="./installers/"><code>/installers/</code></a
+          >.
+        </p>
+        <a class="btn" href="./installers/latest.msi">Download MSI</a>
+      </div>
+      <div class="card">
+        <h2>Listing URLs</h2>
+        <ul>
+          <li>
+            Privacy:
+            <a href="./privacy/">https://involvex.github.io/gitlurk/privacy/</a>
+          </li>
+          <li>
+            License:
+            <a href="./LICENSE.txt"
+              >https://involvex.github.io/gitlurk/LICENSE.txt</a
+            >
+          </li>
+          <li>
+            Source /
+            <a href="https://github.com/involvex/gitlurk">GitHub</a>
+            ·
+            <a href="https://github.com/involvex/gitlurk/issues">Support</a>
+          </li>
+        </ul>
+      </div>
+    </main>
+    <footer>MIT © involvex / GitLurk</footer>
+  </body>
+</html>

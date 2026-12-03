@@ -1,0 +1,67 @@
+name: Deploy GitHub Pages
+
+# Hosts static site + MSI for Partner Center (no github.com/releases/download redirects).
+# One-time: Settings → Pages → Source: GitHub Actions.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag whose MSI to host (e.g. v0.1.11)'
+        required: true
+        default: 'v0.1.11'
+        type: string
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble site + MSI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p public
+          cp -a site/. public/
+          cp LICENSE public/LICENSE.txt
+          mkdir -p public/installers
+
+          cd /tmp
+          gh release download "$TAG" -R "${{ github.repository }}" -p '*.msi' --clobber
+          msi=$(ls -1 *.msi | head -n1)
+          if [ -z "$msi" ]; then
+            echo "No MSI found on release $TAG" >&2
+            exit 1
+          fi
+          cp "$msi" "$GITHUB_WORKSPACE/public/installers/$msi"
+          cp "$msi" "$GITHUB_WORKSPACE/public/installers/latest.msi"
+          echo "Hosted $msi as installers/$msi and installers/latest.msi"
+          ls -la "$GITHUB_WORKSPACE/public/" "$GITHUB_WORKSPACE/public/installers/"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
