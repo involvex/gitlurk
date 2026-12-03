@@ -64,10 +64,48 @@ describe('loadWorkflowYaml', () => {
         };
       },
     });
-    expect(result?.relativePath).toBe(
-      '.github/workflows/release-windows.yml',
-    );
+    expect(result?.relativePath).toBe('.github/workflows/release-windows.yml');
     expect(result?.matchedBy).toBe('name');
     expect(result?.content).toContain('Release Windows');
+  });
+
+  test('finds name: after other top-level keys', async () => {
+    const result = await loadWorkflowYaml({
+      workflowName: 'My Pipeline',
+      listDir: async () => [
+        {
+          name: 'build.yml',
+          path: '.github/workflows/build.yml',
+          kind: 'file',
+        },
+      ],
+      readFile: async () => ({
+        content:
+          'on: push\nname: My Pipeline\njobs:\n  build:\n    name: Build\n',
+        truncated: false,
+        binary: false,
+      }),
+    });
+    expect(result?.matchedBy).toBe('name');
+    expect(result?.content).toContain('name: My Pipeline');
+  });
+
+  test('falls back with matchedBy fallback', async () => {
+    const result = await loadWorkflowYaml({
+      workflowName: 'missing',
+      listDir: async () => [
+        {
+          name: 'ci.yml',
+          path: '.github/workflows/ci.yml',
+          kind: 'file',
+        },
+      ],
+      readFile: async () => ({
+        content: 'name: CI\non: push\n',
+        truncated: false,
+        binary: false,
+      }),
+    });
+    expect(result?.matchedBy).toBe('fallback');
   });
 });

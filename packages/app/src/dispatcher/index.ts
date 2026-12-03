@@ -488,9 +488,7 @@ export const dispatcher = {
             await maybeNotify('GitLurk', message);
           }
 
-          const prevById = new Map(
-            previousCiRuns.map((run) => [run.id, run]),
-          );
+          const prevById = new Map(previousCiRuns.map((run) => [run.id, run]));
           for (const run of ciRuns) {
             if (
               run.conclusion !== 'failure' &&
@@ -501,9 +499,10 @@ export const dispatcher = {
             const before = prevById.get(run.id);
             if (before && before.conclusion === run.conclusion) continue;
             const title = run.title ? ` (${run.title})` : '';
+            const url = run.url ? ` — ${run.url}` : '';
             await maybeNotify(
               'GitLurk CI',
-              `${name}: ${run.workflow} failed${title}`,
+              `${name}: ${run.workflow} failed${title}${url}`,
             );
           }
         }

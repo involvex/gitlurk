@@ -7,7 +7,7 @@ export interface WorkflowYamlResult {
   relativePath: string;
   content: string;
   truncated: boolean;
-  matchedBy: 'name' | 'stem' | 'picked';
+  matchedBy: 'name' | 'stem' | 'picked' | 'fallback';
 }
 
 const WORKFLOWS_DIR = '.github/workflows';
@@ -16,8 +16,10 @@ function yamlWorkflowName(content: string): string | null {
   for (const line of content.split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) continue;
+    // Top-level keys only — skip indented lines (job/step `name:`).
+    if (/^\s/.test(line)) continue;
     const match = /^name:\s*(.+)$/i.exec(trimmed);
-    if (!match) return null;
+    if (!match) continue;
     let value = match[1].trim();
     if (
       (value.startsWith('"') && value.endsWith('"')) ||
@@ -117,7 +119,7 @@ export async function loadWorkflowYaml(options: {
     relativePath: fallback.relativePath,
     content: read.content,
     truncated: read.truncated,
-    matchedBy: 'picked',
+    matchedBy: 'fallback',
   };
 }
 
@@ -127,10 +129,7 @@ export function filterCiRuns<
     status: string;
     conclusion?: string | null;
   },
->(
-  runs: T[],
-  filters: { workflow?: string; status?: string },
-): T[] {
+>(runs: T[], filters: { workflow?: string; status?: string }): T[] {
   const workflow = filters.workflow?.trim().toLowerCase() ?? '';
   const status = filters.status?.trim().toLowerCase() ?? '';
   return runs.filter((run) => {
@@ -139,11 +138,7 @@ export function filterCiRuns<
     }
     if (!status) return true;
     if (status === 'failure') {
-      return (
-        run.conclusion === 'failure' ||
-        run.conclusion === 'timed_out' ||
-        run.status === 'failure'
-      );
+      return run.conclusion === 'failure' || run.conclusion === 'timed_out';
     }
     if (status === 'success') {
       return run.conclusion === 'success';

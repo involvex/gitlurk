@@ -217,6 +217,7 @@ export function GhRunWatchDialog() {
     })();
     return () => {
       cancelled = true;
+      setWorkflowLoading(false);
     };
   }, [show, tab, ghRunView?.workflow, pickedWorkflowPath]);
 
@@ -356,9 +357,7 @@ export function GhRunWatchDialog() {
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={pickedWorkflowPath ?? workflowYaml?.relativePath ?? ''}
-                onChange={(e) =>
-                  setPickedWorkflowPath(e.target.value || null)
-                }
+                onChange={(e) => setPickedWorkflowPath(e.target.value || null)}
                 className="min-w-0 flex-1 rounded border border-border bg-surface-elevated px-2 py-1 text-[11px]"
               >
                 {workflowFiles.length === 0 ? (
