@@ -8,6 +8,7 @@ import {
   type MergeMethod,
 } from '../lib/pr-actions';
 import { extractPatchLine, insertSuggestion } from '../lib/pr-suggestion';
+import { filterCiRuns } from '../lib/workflow-files';
 import { useAppStore } from '../stores';
 import type { PullRequestReviewComment } from '../stores/git-ops';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -170,6 +171,16 @@ export function PrDetailView() {
   const reviews = useAppStore((s) => s.pullReviews);
   const reviewComments = useAppStore((s) => s.pullReviewComments);
   const checks = useAppStore((s) => s.pullChecks);
+  const [checkWorkflowFilter, setCheckWorkflowFilter] = useState('');
+  const [checkStatusFilter, setCheckStatusFilter] = useState('');
+  const filteredChecks = useMemo(
+    () =>
+      filterCiRuns(checks, {
+        workflow: checkWorkflowFilter,
+        status: checkStatusFilter,
+      }),
+    [checks, checkWorkflowFilter, checkStatusFilter],
+  );
   const selectedFile = useAppStore((s) => s.pullSelectedFile);
   const pullShowRawDiff = useAppStore((s) => s.pullShowRawDiff);
   const pullRawDiff = useAppStore((s) => s.pullRawDiff);
@@ -627,33 +638,63 @@ export function PrDetailView() {
                 No workflow runs found
               </p>
             ) : (
-              <ul className="mt-2 space-y-1.5">
-                {checks.map((run) => (
-                  <li key={run.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (activeRepoPath) {
-                          void dispatcher.watchCiRun(activeRepoPath, run.id);
-                        }
-                      }}
-                      className="flex w-full items-start gap-2 rounded border border-border px-2 py-1.5 text-left text-[11px] hover:bg-surface-elevated"
-                    >
-                      <span className="shrink-0 font-mono">
-                        {checkBadge(run.status, run.conclusion)}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">
-                          {run.workflow}
-                        </span>
-                        <span className="block truncate text-muted">
-                          {run.title || run.headBranch}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <input
+                    value={checkWorkflowFilter}
+                    onChange={(e) => setCheckWorkflowFilter(e.target.value)}
+                    placeholder="Filter workflow"
+                    className="min-w-0 flex-1 rounded border border-border bg-surface-elevated px-2 py-1 text-[11px]"
+                  />
+                  <select
+                    value={checkStatusFilter}
+                    onChange={(e) => setCheckStatusFilter(e.target.value)}
+                    className="rounded border border-border bg-surface-elevated px-2 py-1 text-[11px]"
+                  >
+                    <option value="">All</option>
+                    <option value="in_progress">In progress</option>
+                    <option value="success">Success</option>
+                    <option value="failure">Failure</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                </div>
+                {filteredChecks.length === 0 ? (
+                  <p className="mt-2 text-[11px] text-muted">
+                    No runs match filters
+                  </p>
+                ) : (
+                  <ul className="mt-2 space-y-1.5">
+                    {filteredChecks.map((run) => (
+                      <li key={run.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (activeRepoPath) {
+                              void dispatcher.watchCiRun(
+                                activeRepoPath,
+                                run.id,
+                              );
+                            }
+                          }}
+                          className="flex w-full items-start gap-2 rounded border border-border px-2 py-1.5 text-left text-[11px] hover:bg-surface-elevated"
+                        >
+                          <span className="shrink-0 font-mono">
+                            {checkBadge(run.status, run.conclusion)}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">
+                              {run.workflow}
+                            </span>
+                            <span className="block truncate text-muted">
+                              {run.title || run.headBranch}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
           </section>
 

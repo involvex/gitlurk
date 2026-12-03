@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ipcInvoke } from '../ipc/client';
 import { dispatcher } from '../dispatcher';
 import {
@@ -6,6 +6,7 @@ import {
   normalizeGpgFormat,
   type GpgFormat,
 } from '../lib/gpg-config';
+import { filterCiRuns } from '../lib/workflow-files';
 import { useAppStore } from '../stores';
 
 type ConfigScope = 'global' | 'local' | 'system';
@@ -13,6 +14,7 @@ type ConfigScope = 'global' | 'local' | 'system';
 interface GhRun {
   id: string;
   status: string;
+  conclusion?: string | null;
   workflow: string;
   createdAt: string;
   url: string;
@@ -33,7 +35,17 @@ export function DeveloperPanel() {
     Array<{ name: string; expansion: string }>
   >([]);
   const [runs, setRuns] = useState<GhRun[]>([]);
+  const [runWorkflowFilter, setRunWorkflowFilter] = useState('');
+  const [runStatusFilter, setRunStatusFilter] = useState('');
   const [detailsLoaded, setDetailsLoaded] = useState(false);
+  const filteredRuns = useMemo(
+    () =>
+      filterCiRuns(runs, {
+        workflow: runWorkflowFilter,
+        status: runStatusFilter,
+      }),
+    [runs, runWorkflowFilter, runStatusFilter],
+  );
 
   const [gitScope, setGitScope] = useState<ConfigScope>('global');
   const [gitConfig, setGitConfig] = useState<
@@ -325,27 +337,61 @@ export function DeveloperPanel() {
         ) : null}
 
         {runs.length > 0 ? (
-          <ul className="mt-2 space-y-1 text-xs">
-            {runs.map((run) => (
-              <li
-                key={run.id}
-                className="flex items-center justify-between gap-2"
+          <div className="mt-2 space-y-2">
+            <div className="flex flex-wrap gap-2">
+              <input
+                value={runWorkflowFilter}
+                onChange={(e) => setRunWorkflowFilter(e.target.value)}
+                placeholder="Filter workflow"
+                className="min-w-[8rem] flex-1 rounded border border-border bg-surface-elevated px-2 py-1 text-xs"
+              />
+              <select
+                value={runStatusFilter}
+                onChange={(e) => setRunStatusFilter(e.target.value)}
+                className="rounded border border-border bg-surface-elevated px-2 py-1 text-xs"
               >
-                <span className="truncate">
-                  {run.workflow} · {run.status}
-                </span>
-                <button
-                  type="button"
-                  className="text-accent hover:underline"
-                  onClick={() =>
-                    void ipcInvoke('shell:open-external', { url: run.url })
-                  }
-                >
-                  Open
-                </button>
-              </li>
-            ))}
-          </ul>
+                <option value="">All statuses</option>
+                <option value="in_progress">In progress</option>
+                <option value="success">Success</option>
+                <option value="failure">Failure</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
+            <ul className="space-y-1 text-xs">
+              {filteredRuns.length === 0 ? (
+                <li className="text-muted">No runs match filters</li>
+              ) : (
+                filteredRuns.map((run) => (
+                  <li
+                    key={run.id}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <button
+                      type="button"
+                      className="truncate text-left hover:underline"
+                      title="Watch this run"
+                      onClick={() => {
+                        if (!activeRepoPath) return;
+                        useAppStore.getState().setShowSettings(false);
+                        void dispatcher.watchCiRun(activeRepoPath, run.id);
+                      }}
+                    >
+                      {run.workflow} · {run.status}
+                    </button>
+                    <button
+                      type="button"
+                      className="text-accent hover:underline"
+                      onClick={() =>
+                        void ipcInvoke('shell:open-external', { url: run.url })
+                      }
+                    >
+                      Open
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>
         ) : null}
 
         {detailsLoaded && ghInstalled ? (

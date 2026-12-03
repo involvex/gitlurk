@@ -641,6 +641,7 @@ export interface IpcResponses {
     runs: Array<{
       id: string;
       status: string;
+      conclusion: string | null;
       workflow: string;
       createdAt: string;
       url: string;

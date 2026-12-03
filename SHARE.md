@@ -34,6 +34,8 @@ Branch panel **Clean up branches…** lists locals merged into HEAD or whose ups
 
 Installed plugins contribute commands from their manifest: run them from the Plugins panel or the command palette **Plugins** group (example: **Say Hello**).
 
+CI run dialog has a **Workflow** tab that opens the matching `.github/workflows` YAML, plus workflow/status filters on Checks and Developer runs. Failed CI runs can also raise a desktop notification when fetch poll sees a new failure.
+
 All-in-one install: `pwsh -File scripts/install.ps1 -All` (or `bash scripts/install.sh --all`) installs the desktop app plus optional CLI and browser extension; Settings → General also links the extension zip. Try it in the latest build: https://github.com/involvex/gitlurk
 
 ## Free channels (pick one)

@@ -1,6 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { onEvent } from '../ipc/client';
 import { dispatcher } from '../dispatcher';
+import {
+  filterCiRuns,
+  listWorkflowFiles,
+  loadWorkflowYaml,
+  type WorkflowFileEntry,
+  type WorkflowYamlResult,
+} from '../lib/workflow-files';
 import { useAppStore } from '../stores';
 import { formatStepDuration } from '../lib/duration';
 
@@ -107,13 +114,45 @@ export function GhRunWatchDialog() {
   const path = useAppStore((s) => s.ghRunWatchPath);
   const ghRunView = useAppStore((s) => s.ghRunView);
   const ghRunViewLoading = useAppStore((s) => s.ghRunViewLoading);
-  const [tab, setTab] = useState<'jobs' | 'log'>('jobs');
+  const repos = useAppStore((s) => s.repos);
+  const [tab, setTab] = useState<'jobs' | 'log' | 'workflow'>('jobs');
   const [wasOpen, setWasOpen] = useState(false);
+  const [workflowFilter, setWorkflowFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [workflowFiles, setWorkflowFiles] = useState<WorkflowFileEntry[]>([]);
+  const [workflowYaml, setWorkflowYaml] = useState<WorkflowYamlResult | null>(
+    null,
+  );
+  const [workflowLoading, setWorkflowLoading] = useState(false);
+  const [pickedWorkflowPath, setPickedWorkflowPath] = useState<string | null>(
+    null,
+  );
   const preRef = useRef<HTMLPreElement>(null);
+
+  const repoCiRuns = useMemo(() => {
+    if (!path) return [];
+    return repos.find((repo) => repo.path === path)?.ciRuns ?? [];
+  }, [repos, path]);
+
+  const filteredRuns = useMemo(
+    () =>
+      filterCiRuns(repoCiRuns, {
+        workflow: workflowFilter,
+        status: statusFilter,
+      }),
+    [repoCiRuns, workflowFilter, statusFilter],
+  );
 
   if (show !== wasOpen) {
     setWasOpen(show);
-    if (!show) setTab('jobs');
+    if (!show) {
+      setTab('jobs');
+      setWorkflowFilter('');
+      setStatusFilter('');
+      setPickedWorkflowPath(null);
+      setWorkflowYaml(null);
+      setWorkflowFiles([]);
+    }
   }
 
   useEffect(() => {
@@ -147,6 +186,40 @@ export function GhRunWatchDialog() {
       preRef.current.scrollTop = preRef.current.scrollHeight;
     }
   }, [log, tab]);
+
+  useEffect(() => {
+    if (!show || tab !== 'workflow') return;
+    let cancelled = false;
+    setWorkflowLoading(true);
+    void (async () => {
+      try {
+        const files = await listWorkflowFiles((relativePath) =>
+          dispatcher.listRepoDir(relativePath),
+        );
+        if (cancelled) return;
+        setWorkflowFiles(files);
+        const yaml = await loadWorkflowYaml({
+          workflowName: ghRunView?.workflow,
+          preferredPath: pickedWorkflowPath,
+          listDir: (relativePath) => dispatcher.listRepoDir(relativePath),
+          readFile: (relativePath) => dispatcher.readRepoFile(relativePath),
+        });
+        if (cancelled) return;
+        setWorkflowYaml(yaml);
+      } catch {
+        if (!cancelled) {
+          setWorkflowYaml(null);
+          setWorkflowFiles([]);
+        }
+      } finally {
+        if (!cancelled) setWorkflowLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      setWorkflowLoading(false);
+    };
+  }, [show, tab, ghRunView?.workflow, pickedWorkflowPath]);
 
   if (!show) return null;
 
@@ -205,8 +278,46 @@ export function GhRunWatchDialog() {
           </div>
         </div>
 
+        {repoCiRuns.length > 0 ? (
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <input
+              value={workflowFilter}
+              onChange={(e) => setWorkflowFilter(e.target.value)}
+              placeholder="Filter workflow"
+              className="min-w-[8rem] flex-1 rounded border border-border bg-surface-elevated px-2 py-1 text-[11px]"
+            />
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="rounded border border-border bg-surface-elevated px-2 py-1 text-[11px]"
+            >
+              <option value="">All statuses</option>
+              <option value="in_progress">In progress</option>
+              <option value="success">Success</option>
+              <option value="failure">Failure</option>
+              <option value="completed">Completed</option>
+            </select>
+            <select
+              value={ghRunView?.id ?? ''}
+              onChange={(e) => {
+                const id = e.target.value;
+                if (!id || !path) return;
+                void dispatcher.watchCiRun(path, id);
+              }}
+              className="min-w-[10rem] flex-1 rounded border border-border bg-surface-elevated px-2 py-1 text-[11px]"
+            >
+              <option value="">Cached runs ({filteredRuns.length})</option>
+              {filteredRuns.map((run) => (
+                <option key={run.id} value={run.id}>
+                  {run.workflow} · {run.conclusion ?? run.status}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+
         <div className="mb-2 flex rounded-md border border-border p-0.5">
-          {(['jobs', 'log'] as const).map((t) => (
+          {(['jobs', 'log', 'workflow'] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -217,7 +328,7 @@ export function GhRunWatchDialog() {
                   : 'text-muted hover:text-foreground'
               }`}
             >
-              {t === 'jobs' ? 'Jobs' : 'Live log'}
+              {t === 'jobs' ? 'Jobs' : t === 'log' ? 'Live log' : 'Workflow'}
             </button>
           ))}
         </div>
@@ -234,20 +345,60 @@ export function GhRunWatchDialog() {
               No run details available.
             </div>
           )
-        ) : (
+        ) : tab === 'log' ? (
           <pre
             ref={preRef}
             className="min-h-[240px] flex-1 overflow-auto rounded bg-surface-elevated p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap"
           >
             {log || (running ? 'Starting gh run watch…\n' : 'No output yet.\n')}
           </pre>
+        ) : (
+          <div className="flex min-h-[240px] flex-1 flex-col gap-2 overflow-hidden">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={pickedWorkflowPath ?? workflowYaml?.relativePath ?? ''}
+                onChange={(e) => setPickedWorkflowPath(e.target.value || null)}
+                className="min-w-0 flex-1 rounded border border-border bg-surface-elevated px-2 py-1 text-[11px]"
+              >
+                {workflowFiles.length === 0 ? (
+                  <option value="">No workflow files</option>
+                ) : (
+                  workflowFiles.map((file) => (
+                    <option key={file.relativePath} value={file.relativePath}>
+                      {file.relativePath}
+                    </option>
+                  ))
+                )}
+              </select>
+              {workflowYaml?.matchedBy === 'name' ||
+              workflowYaml?.matchedBy === 'stem' ? (
+                <span className="text-[10px] text-muted">
+                  Matched {ghRunView?.workflow ?? 'run'}
+                </span>
+              ) : null}
+            </div>
+            {workflowLoading ? (
+              <p className="text-xs text-muted">Loading workflow YAML…</p>
+            ) : workflowYaml ? (
+              <pre className="min-h-0 flex-1 overflow-auto rounded bg-surface-elevated p-3 font-mono text-[11px] leading-relaxed whitespace-pre">
+                {workflowYaml.content}
+                {workflowYaml.truncated ? '\n… truncated' : ''}
+              </pre>
+            ) : (
+              <p className="text-xs text-muted">
+                No `.github/workflows` YAML found in this repository.
+              </p>
+            )}
+          </div>
         )}
         <p className="mt-2 text-[10px] text-muted">
           {tab === 'log'
             ? running
               ? 'Streaming from gh…'
               : 'Watch finished'
-            : 'Structured view via gh run view --json jobs'}
+            : tab === 'workflow'
+              ? 'Workflow file via fs:list-dir / fs:read-file'
+              : 'Structured view via gh run view --json jobs'}
         </p>
       </div>
     </div>
