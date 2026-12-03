@@ -42,7 +42,11 @@ Request (one JSON line on stdin):
 Successful response (one JSON line on stdout):
 
 ```json
-{ "ok": true, "method": "hello.say", "message": "Hello from example.hello — branch: main" }
+{
+  "ok": true,
+  "method": "hello.say",
+  "message": "Hello from example.hello — branch: main"
+}
 ```
 
 Failure response:

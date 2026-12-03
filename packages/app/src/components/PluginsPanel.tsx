@@ -105,10 +105,7 @@ export function PluginsPanel() {
                           key={command.id}
                           type="button"
                           onClick={() =>
-                            void dispatcher.invokePlugin(
-                              local.id,
-                              command.id,
-                            )
+                            void dispatcher.invokePlugin(local.id, command.id)
                           }
                           className="rounded-md border border-border px-2 py-1 text-xs hover:bg-surface-elevated"
                           title={command.id}
