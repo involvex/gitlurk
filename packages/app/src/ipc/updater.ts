@@ -23,7 +23,9 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
     throw new Error('Updates are only available in the desktop app.');
   }
   if (isStoreBuild) {
-    throw new Error('Updates are managed by the Microsoft Store for this build.');
+    throw new Error(
+      'Updates are managed by the Microsoft Store for this build.',
+    );
   }
   const update = await check();
   pendingUpdate = update;

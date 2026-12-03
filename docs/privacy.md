@@ -17,13 +17,13 @@ listing and in-app / website linking.
 
 ## Data we process locally
 
-| Data | Where | Purpose |
-| --- | --- | --- |
-| Repository paths, pins, UI prefs | App data under your Windows profile | Remember open repos and settings |
-| Git working tree / history | Your chosen folders | Status, diffs, commits you initiate |
-| Terminal / PTY output | In-memory / UI | Show command output you run |
-| Screenshots you capture | Path you choose | Save PNG after you pick a folder |
-| Plugin installs | Local plugins directory | Run opted-in plugins |
+| Data                             | Where                               | Purpose                             |
+| -------------------------------- | ----------------------------------- | ----------------------------------- |
+| Repository paths, pins, UI prefs | App data under your Windows profile | Remember open repos and settings    |
+| Git working tree / history       | Your chosen folders                 | Status, diffs, commits you initiate |
+| Terminal / PTY output            | In-memory / UI                      | Show command output you run         |
+| Screenshots you capture          | Path you choose                     | Save PNG after you pick a folder    |
+| Plugin installs                  | Local plugins directory             | Run opted-in plugins                |
 
 We do not upload your repository files to GitLurk servers. There is no GitLurk cloud sync of source code.
 

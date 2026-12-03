@@ -31,10 +31,10 @@ Output lands under
 
 ## Store vs GitHub channel
 
-| Channel | Installer | Updates |
-| --- | --- | --- |
+| Channel              | Installer                | Updates                                         |
+| -------------------- | ------------------------ | ----------------------------------------------- |
 | GitHub / install.ps1 | MSI + NSIS from Releases | `tauri-plugin-updater` → `releases.gitlurk.dev` |
-| Microsoft Store | MSI (Store build) | Store only; updater plugin omitted |
+| Microsoft Store      | MSI (Store build)        | Store only; updater plugin omitted              |
 
 ## Screenshots (suggested)
 
