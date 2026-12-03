@@ -7,7 +7,11 @@ import {
   sendNotification,
 } from '@tauri-apps/plugin-notification';
 import { ipcInvoke, onEvent, runningInTauri } from '../ipc/client';
-import { checkForUpdate, downloadAndInstallUpdate } from '../ipc/updater';
+import {
+  checkForUpdate,
+  downloadAndInstallUpdate,
+  isStoreBuild,
+} from '../ipc/updater';
 import { matchesHotkey } from '../lib/hotkeys';
 import { formatPullActionError } from '../lib/pr-actions';
 import { useAppStore } from '../stores';
@@ -589,6 +593,10 @@ export const dispatcher = {
 
   async checkForUpdates(openDialog = true) {
     const store = getStore();
+    if (isStoreBuild) {
+      store.showToast('Updates are managed by the Microsoft Store');
+      return;
+    }
     if (openDialog) store.setShowUpdateDialog(true);
     store.setUpdateCheck({ phase: 'checking', error: undefined });
     try {

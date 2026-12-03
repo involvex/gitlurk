@@ -12,12 +12,20 @@ export interface DownloadProgress {
   total: number | null;
 }
 
+/** Microsoft Store MSI builds set VITE_GITLURK_STORE=1 (self-updater off). */
+export const isStoreBuild = import.meta.env.VITE_GITLURK_STORE === '1';
+
 let pendingUpdate: Update | null = null;
 
 /** Checks the configured updater endpoint. Returns null when up to date. */
 export async function checkForUpdate(): Promise<UpdateInfo | null> {
   if (!runningInTauri()) {
     throw new Error('Updates are only available in the desktop app.');
+  }
+  if (isStoreBuild) {
+    throw new Error(
+      'Updates are managed by the Microsoft Store for this build.',
+    );
   }
   const update = await check();
   pendingUpdate = update;
