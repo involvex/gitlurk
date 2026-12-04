@@ -317,24 +317,19 @@ See [ROADMAP.md](ROADMAP.md) (`## Now` is the next shippable item). Feature back
 ## Learned preferences
 
 - Ship one `ROADMAP.md` Now item per session; stop after the PR.
+- Do not kill unrelated running cargo/build processes on the machine (other projects may be building).
 
 ## Learned workspace facts
 
-- `git:log` limit is clamped in Rust (`GitService::log`); History Load older raises that request in steps of 80 up to 2000.
-- PR suggested changes are comment-body fences only (`lib/pr-suggestion.ts`); no new GitHub API field.
-- PR raw unified diff is lazy via `github:pr-diff`; cleared when the PR detail refreshes.
-- Developer panel gh config Get uses `dev:gh-config-get`; Set also read-backs the key after write.
-- Screenshot capture uses `dialog:save-directory` then `screenshot:capture` with a timestamped PNG path (no save-file dialog yet).
-- Palette file search walks `fs:list-dir` via `collectRepoFilePaths` (skips node_modules/.git, caps 2000); opens with first file external tool or Explorer.
-- Overview tree icons come from `resolveFileIcon` / `FileTypeIcon` (no icon-font dependency).
-- GPG signing toggles in Developer panel use `dev:git-config-get/set` only; no keyring/key-list IPC yet.
-- Diff/merge presets live in `@gitlurk/shared` (`diffMergePresets`); Apply writes global git config and may enable a matching ExternalTool.
-- Per-repo `notificationsEnabled` (default true) on `RepoEntry`; mute gates fetch OS notify and GitHub threads matched by cached `githubFullName`.
-- Microsoft Store product type is **EXE or MSI app** (submit the MSI); Store MSI via `scripts/build-store.ps1` (`--features store`, no updater); Partner Center package/license/privacy URLs use GitHub Pages (`involvex.github.io/gitlurk`), not `releases/download` (302); see `docs/ms-store.md` / `site/` / `docs/privacy.md`.
-- All-in-one install: `scripts/install.ps1` / `scripts/install.sh` (desktop MSI, optional `-Cli`/`--cli`, `-Extension`/`--extension`); release workflow uploads stable `gitlurk-extension.zip`.
+- `git:log` limit is clamped in Rust (`GitService::log`); History Load older raises that request in steps of 80 up to 2000 (continuous `--graph` prefix; no `--skip`).
 - History list window-renders ~40+overscan rows; `layoutCommitGraph` still runs on the full loaded prefix. `git status` uses one `-b --porcelain` call.
-- Fixup commits use `git commit --fixup=<sha>` via `git:commit-fixup` (staged index required); UI in History and Changes.
-- Plugin `contributes.commands` are listed by `plugins:list-installed` and invoked only if declared; host sends one JSON line on stdin to `bun` + plugin `main`.
-- CI Workflow tab resolves `.github/workflows` via `name:`/stem; fetch `notify` OS-alerts newly failed `ciRuns` (muted repos skipped).
-- Per-file history: `git:log`/`git:show` optional `file` (repo-relative); store `commitLogFile`; open via Overview/Changes context menu.
+- PR suggested changes are comment-body fences only (`lib/pr-suggestion.ts`); raw unified diff is lazy via `github:pr-diff` (cleared when PR detail refreshes).
+- Fixup commits use `git:commit-fixup` (staged index required). Per-file history: optional `file` on `git:log`/`git:show` + store `commitLogFile`.
 - Branch cleanup: `git:branch-cleanup-candidates` (merged + upstream-gone) and `git:branch-delete`; never deletes current/main/master.
+- Plugin `contributes.commands` are listed by `plugins:list-installed` and invoked only if declared; host sends one JSON line on stdin to `bun` + plugin `main`.
+- Diff/merge presets live in `@gitlurk/shared` (`diffMergePresets`); Apply writes global git config. GPG signing toggles use `dev:git-config-get/set` only (no keyring IPC yet).
+- Per-repo `notificationsEnabled` (default true); mute gates fetch OS notify and GitHub threads matched by cached `githubFullName`. CI Workflow tab resolves `.github/workflows` via `name:`/stem.
+- Microsoft Store product type is **EXE or MSI app** (submit the MSI); Store MSI via `scripts/build-store.ps1` (`--features store`, no updater); Partner Center package/license/privacy URLs use GitHub Pages (`involvex.github.io/gitlurk`), not `releases/download` (302).
+- All-in-one install: `scripts/install.ps1` / `scripts/install.sh` (desktop MSI, optional `-Cli`/`--cli`, `-Extension`/`--extension`); release workflow uploads stable `gitlurk-extension.zip`.
+- Build-dep `zip` must stay on 9+ (`deflate`); zip 9 `ZipFile::name()` returns `Result`. Dependabot `glib` 0.18 stays until Tauri/gtk-rs moves (Windows does not link gtk).
+- CodeQL `rust/cleartext-transmission` can false-positive on HTTPS `api.github.com` URLs that interpolate a username; prefer a literal https base + `Url` join.

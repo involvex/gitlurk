@@ -40,15 +40,29 @@ function repoUrlFromPathname(): string | null {
   return `https://github.com/${owner}/${repo}.git`;
 }
 
+const ALLOWED_CLONE_HOSTS = new Set(['github.com', 'www.github.com']);
+
+/** Accept only https github.com clone URLs (hostname check, not substring). */
+function normalizeGithubCloneUrl(raw: string): string | null {
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== 'https:') return null;
+    if (!ALLOWED_CLONE_HOSTS.has(u.hostname.toLowerCase())) return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
 function repoUrlFromGithubClientHref(href: string): string | null {
   try {
     const u = new URL(href);
     const path = decodeURIComponent(u.pathname.replace(/^\//, ''));
     if (path.startsWith('https://') || path.startsWith('http://')) {
-      return path.split('?')[0] ?? path;
+      return normalizeGithubCloneUrl(path.split('?')[0] ?? path);
     }
     if (u.host === 'openRepo' || u.host === 'cloneRepo') {
-      return path.split('?')[0] ?? path;
+      return normalizeGithubCloneUrl(path.split('?')[0] ?? path);
     }
   } catch {
     // ignore
@@ -66,8 +80,9 @@ function getCloneUrl(scope: ParentNode = document): string | null {
       '[data-target="clone-url-input"]',
     ].join(', '),
   );
-  if (input?.value?.includes('github.com')) {
-    return input.value.trim();
+  if (input?.value) {
+    const fromInput = normalizeGithubCloneUrl(input.value);
+    if (fromInput) return fromInput;
   }
 
   const desktopLink = scope.querySelector<HTMLAnchorElement>(
