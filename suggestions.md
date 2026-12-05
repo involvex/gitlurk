@@ -37,7 +37,7 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 | --- | ----------------------------------------- | ------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | 3   | Basic merge / rebase + abort — ✅ DONE    | M      | Branch panel Merge/Rebase + `git:merge`/`rebase`/`abort`/`in-progress`                 | **Skip 3-way conflict viewer** for v0.2.x                    |
 | 23  | Submodule status / init / update          | M      | `git:clone {recurseSubmodules}` exists; `exec()` wrappers are cheap                    | Add right-rail/panel UI and status parsing                   |
-| 32  | Worktree list / add / remove              | M      | `exec()` + `addRepo`/`selectRepo` can register worktree paths                          | Path validation and watcher behavior need care               |
+| 32  | Worktree list / add / remove — ✅ DONE    | M      | `git:worktree-*` + Branch panel; Open registers via `addRepo`/`selectRepo`             | Absolute paths only; no prune UI                             |
 | 43  | Blame view — ✅ DONE                      | M      | `git:blame` porcelain + BlamePanel; Overview/Changes "View blame"; click SHA → History | Working-tree blame; no annotate-on-diff gutter yet           |
 | 46  | Compare branches / refs — ✅ DONE         | S–M    | `git:compare` three-dot + ahead/behind; Branch Diff / Compare… → ComparePanel          | Local branches only (no remote refs picker yet)              |
 | 1   | Line-level staging in a hunk — ✅ DONE    | M      | `buildPartialHunkPatch` + DiffPanel checkboxes → `dispatcher.stageHunk`/`unstageHunk`  | Rebuilds sub-patch with adjusted `@@` counts; no Rust change |
@@ -475,7 +475,7 @@ Configure webhooks for repo events:
 - Custom webhook URLs
 - Event filtering
 
-### 32. Git Worktree Support — ❌ NOT STARTED
+### 32. Git Worktree Support — ✅ DONE
 
 **Priority: Medium** | **Complexity: Medium**
 
@@ -484,6 +484,8 @@ Manage git worktrees:
 - Create worktrees from branches
 - List active worktrees
 - Remove worktrees
+
+> **Have:** `git:worktree-list` / `git:worktree-add` / `git:worktree-remove`; Branch panel Worktrees list with Open/Remove; **Add worktree…** (path + branch / optional new branch); add registers the path as a repo.
 
 ### 33. External Diff Tool Integration — 🟡 PARTIAL
 

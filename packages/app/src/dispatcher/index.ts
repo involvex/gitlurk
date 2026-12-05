@@ -2861,6 +2861,94 @@ export const dispatcher = {
     }
   },
 
+  async openWorktree(worktreePath: string) {
+    const target = worktreePath.trim();
+    if (!target) return;
+    const { isRepo } = await ipcInvoke('git:is-repo', { path: target });
+    if (!isRepo) {
+      getStore().setError('Worktree path is not a Git repository');
+      return;
+    }
+    getStore().addRepo(target);
+    await persistRepos();
+    await dispatcher.selectRepo(target);
+  },
+
+  async listWorktrees() {
+    const path = getStore().activeRepoPath;
+    if (!path) {
+      return [] as Array<{
+        path: string;
+        head: string;
+        branch: string | null;
+        bare: boolean;
+        detached: boolean;
+        locked: boolean;
+        prunable: boolean;
+      }>;
+    }
+    const result = await ipcInvoke('git:worktree-list', { path });
+    return result.worktrees;
+  },
+
+  async addWorktree(options: {
+    worktreePath: string;
+    branch: string;
+    newBranch?: string;
+  }) {
+    const path = getStore().activeRepoPath;
+    const worktreePath = options.worktreePath.trim();
+    const branch = options.branch.trim();
+    const newBranch = options.newBranch?.trim() || undefined;
+    if (!path || !worktreePath || !branch) return;
+    getStore().setGitOpLoading(true);
+    try {
+      const result = await ipcInvoke('git:worktree-add', {
+        path,
+        worktreePath,
+        branch,
+        newBranch,
+      });
+      getStore().addRepo(result.path);
+      await persistRepos();
+      await dispatcher.selectRepo(result.path);
+      getStore().showToast(`Worktree added at ${result.path}`);
+      return result.path;
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Failed to add worktree',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
+  async removeWorktree(worktreePath: string, options?: { force?: boolean }) {
+    const path = getStore().activeRepoPath;
+    const target = worktreePath.trim();
+    if (!path || !target) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:worktree-remove', {
+        path,
+        worktreePath: target,
+        force: options?.force,
+      });
+      const store = getStore();
+      if (store.repos.some((r) => r.path === target)) {
+        store.removeRepo(target);
+        await persistRepos();
+      }
+      getStore().showToast(`Removed worktree ${target}`);
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Failed to remove worktree',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
   async revertCommit(sha: string) {
     const path = getStore().activeRepoPath;
     if (!path) return;

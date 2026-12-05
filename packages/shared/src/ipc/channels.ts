@@ -118,6 +118,23 @@ export interface IpcChannels {
   'git:blame': { path: string; file: string; rev?: string };
   /** Three-dot diff `base...head` plus ahead/behind counts. */
   'git:compare': { path: string; base: string; head: string };
+  /** List linked worktrees (`git worktree list --porcelain`). */
+  'git:worktree-list': { path: string };
+  /** Add a worktree at an absolute path. */
+  'git:worktree-add': {
+    path: string;
+    worktreePath: string;
+    /** Existing branch to check out, or start-point when `newBranch` is set. */
+    branch: string;
+    /** Create this branch at `branch` and check it out in the new worktree. */
+    newBranch?: string;
+  };
+  /** Remove a linked worktree (not the active repo path). */
+  'git:worktree-remove': {
+    path: string;
+    worktreePath: string;
+    force?: boolean;
+  };
   'git:tag-list': { path: string };
   'git:tag-create': { path: string; name: string; message?: string };
   'git:tag-delete': { path: string; name: string };
@@ -430,6 +447,19 @@ export interface IpcResponses {
     /** Commits reachable from base but not head. */
     behind: number;
   };
+  'git:worktree-list': {
+    worktrees: Array<{
+      path: string;
+      head: string;
+      branch: string | null;
+      bare: boolean;
+      detached: boolean;
+      locked: boolean;
+      prunable: boolean;
+    }>;
+  };
+  'git:worktree-add': { path: string };
+  'git:worktree-remove': void;
   'git:tag-list': {
     entries: Array<{ name: string; message?: string }>;
   };

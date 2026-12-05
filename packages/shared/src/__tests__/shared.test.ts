@@ -270,6 +270,42 @@ describe('git branch cleanup channels', () => {
   });
 });
 
+describe('git worktree channels', () => {
+  test('declares worktree list/add/remove shapes', () => {
+    const listReq = {
+      path: 'D:/repos/demo',
+    } satisfies IpcChannels['git:worktree-list'];
+    const listRes = {
+      worktrees: [
+        {
+          path: 'D:/repos/demo',
+          head: 'abcdef0123456789abcdef0123456789abcdef01',
+          branch: 'main',
+          bare: false,
+          detached: false,
+          locked: false,
+          prunable: false,
+        },
+      ],
+    } satisfies IpcResponses['git:worktree-list'];
+    const addReq = {
+      path: 'D:/repos/demo',
+      worktreePath: 'D:/repos/demo-feature',
+      branch: 'main',
+      newBranch: 'feature/x',
+    } satisfies IpcChannels['git:worktree-add'];
+    const removeReq = {
+      path: 'D:/repos/demo',
+      worktreePath: 'D:/repos/demo-feature',
+      force: false,
+    } satisfies IpcChannels['git:worktree-remove'];
+    expect(listReq.path).toBeTruthy();
+    expect(listRes.worktrees[0]?.branch).toBe('main');
+    expect(addReq.newBranch).toBe('feature/x');
+    expect(removeReq.force).toBe(false);
+  });
+});
+
 describe('git compare channel', () => {
   test('declares compare request and ahead/behind response shapes', () => {
     const req = {

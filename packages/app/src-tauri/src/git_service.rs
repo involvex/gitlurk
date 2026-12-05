@@ -58,6 +58,19 @@ pub struct BlameLine {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorktreeEntry {
+    pub path: String,
+    pub head: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+    pub bare: bool,
+    pub detached: bool,
+    pub locked: bool,
+    pub prunable: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct GitStatusResult {
     pub staged: Vec<String>,
     pub unstaged: Vec<String>,
@@ -1003,6 +1016,69 @@ impl GitService {
         Ok((DiffResult { patch, is_binary }, ahead, behind))
     }
 
+    pub fn worktree_list(&self, dir: &Path) -> Result<Vec<WorktreeEntry>, String> {
+        let output = self.exec(&["worktree", "list", "--porcelain"], dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(parse_worktree_porcelain(
+            &String::from_utf8_lossy(&output.stdout),
+        ))
+    }
+
+    pub fn worktree_add(
+        &self,
+        dir: &Path,
+        worktree_path: &str,
+        branch: &str,
+        new_branch: Option<&str>,
+    ) -> Result<String, String> {
+        let dest = validate_worktree_path(worktree_path)?;
+        let branch = validate_branch_name(branch)?;
+        let dest_str = dest
+            .to_str()
+            .ok_or_else(|| "Invalid worktree path encoding".to_string())?;
+
+        let output = if let Some(name) = new_branch {
+            let name = validate_branch_name(name)?;
+            self.exec(
+                &["worktree", "add", "-b", name, dest_str, branch],
+                dir,
+            )?
+        } else {
+            self.exec(&["worktree", "add", dest_str, branch], dir)?
+        };
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(dest_str.to_string())
+    }
+
+    pub fn worktree_remove(
+        &self,
+        dir: &Path,
+        worktree_path: &str,
+        force: bool,
+    ) -> Result<(), String> {
+        let dest = validate_worktree_path(worktree_path)?;
+        if paths_equal(dir, &dest) {
+            return Err("Cannot remove the worktree of the active repository".into());
+        }
+        let dest_str = dest
+            .to_str()
+            .ok_or_else(|| "Invalid worktree path encoding".to_string())?;
+        let mut args = vec!["worktree", "remove"];
+        if force {
+            args.push("--force");
+        }
+        args.push(dest_str);
+        let output = self.exec(&args, dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(())
+    }
+
     /// Line-level blame via `git blame --line-porcelain`.
     pub fn blame_file(
         &self,
@@ -1241,6 +1317,100 @@ fn validate_branch_name(name: &str) -> Result<&str, String> {
     Ok(trimmed)
 }
 
+fn paths_equal(a: &Path, b: &Path) -> bool {
+    let norm = |p: &Path| {
+        p.to_string_lossy()
+            .replace('/', "\\")
+            .trim_end_matches('\\')
+            .to_ascii_lowercase()
+    };
+    norm(a) == norm(b)
+}
+
+/// Absolute worktree destination (same blocked dirs as repo open).
+fn validate_worktree_path(input: &str) -> Result<PathBuf, String> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return Err("Worktree path is empty".into());
+    }
+    if trimmed.contains('\0') {
+        return Err("Worktree path contains NUL".into());
+    }
+    let path = PathBuf::from(trimmed);
+    let normalized = path
+        .components()
+        .collect::<PathBuf>()
+        .to_string_lossy()
+        .to_string();
+    if normalized.contains("..") {
+        return Err("Worktree path must not contain .. segments".into());
+    }
+    if !path.is_absolute() {
+        return Err("Worktree path must be absolute".into());
+    }
+    let blocked = ["\\Windows\\", "\\Program Files\\", "\\Program Files (x86)\\"];
+    let lower = normalized.to_lowercase();
+    for prefix in blocked {
+        if lower.contains(&prefix.to_lowercase()) {
+            return Err("Worktree path is in a blocked system directory".into());
+        }
+    }
+    Ok(path)
+}
+
+fn parse_worktree_porcelain(stdout: &str) -> Vec<WorktreeEntry> {
+    let mut entries = Vec::new();
+    let mut current: Option<WorktreeEntry> = None;
+
+    let flush = |current: &mut Option<WorktreeEntry>, entries: &mut Vec<WorktreeEntry>| {
+        if let Some(entry) = current.take() {
+            entries.push(entry);
+        }
+    };
+
+    for line in stdout.lines() {
+        if line.is_empty() {
+            flush(&mut current, &mut entries);
+            continue;
+        }
+        if let Some(path) = line.strip_prefix("worktree ") {
+            flush(&mut current, &mut entries);
+            current = Some(WorktreeEntry {
+                path: path.to_string(),
+                head: String::new(),
+                branch: None,
+                bare: false,
+                detached: false,
+                locked: false,
+                prunable: false,
+            });
+            continue;
+        }
+        let Some(entry) = current.as_mut() else {
+            continue;
+        };
+        if let Some(head) = line.strip_prefix("HEAD ") {
+            entry.head = head.to_string();
+        } else if let Some(branch) = line.strip_prefix("branch ") {
+            let short = branch
+                .strip_prefix("refs/heads/")
+                .unwrap_or(branch)
+                .to_string();
+            entry.branch = Some(short);
+        } else if line == "detached" {
+            entry.detached = true;
+        } else if line == "bare" {
+            entry.bare = true;
+        } else if line == "locked" || line.starts_with("locked ") {
+            entry.locked = true;
+        } else if line == "prunable" || line.starts_with("prunable ") {
+            entry.prunable = true;
+        }
+    }
+    flush(&mut current, &mut entries);
+    entries
+}
+
 /// Parse `git rev-list --left-right --count A...B` stdout (`left\tright`).
 fn parse_left_right_count(raw: &str) -> Result<(u32, u32), String> {
     let trimmed = raw.trim();
@@ -1407,8 +1577,8 @@ fn find_bundled_git(extra_paths: &[PathBuf]) -> Option<PathBuf> {
 mod tests {
     use super::{
         is_protected_branch, parse_blame_porcelain, parse_left_right_count,
-        parse_status_branch_header, validate_blame_rev, validate_branch_name,
-        validate_repo_relative_file,
+        parse_status_branch_header, parse_worktree_porcelain, validate_blame_rev,
+        validate_branch_name, validate_repo_relative_file, validate_worktree_path,
     };
 
     #[test]
@@ -1479,6 +1649,38 @@ mod tests {
         assert_eq!(parse_left_right_count("3\t5").unwrap(), (3, 5));
         assert_eq!(parse_left_right_count("0 12").unwrap(), (0, 12));
         assert!(parse_left_right_count("nope").is_err());
+    }
+
+    #[test]
+    fn validates_worktree_paths() {
+        assert!(validate_worktree_path("D:/repos/feature-wt").is_ok());
+        assert!(validate_worktree_path("relative/path").is_err());
+        assert!(validate_worktree_path("D:/repos/../Windows").is_err());
+    }
+
+    #[test]
+    fn parses_worktree_porcelain_list() {
+        let sample = "\
+worktree /repos/main
+HEAD abcdef0123456789abcdef0123456789abcdef01
+branch refs/heads/main
+
+worktree /repos/feature
+HEAD fedcba9876543210fedcba9876543210fedcba98
+branch refs/heads/feature/x
+
+worktree /repos/detached
+HEAD 1111111111111111111111111111111111111111
+detached
+";
+        let entries = parse_worktree_porcelain(sample);
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0].path, "/repos/main");
+        assert_eq!(entries[0].branch.as_deref(), Some("main"));
+        assert!(!entries[0].detached);
+        assert_eq!(entries[1].branch.as_deref(), Some("feature/x"));
+        assert!(entries[2].detached);
+        assert!(entries[2].branch.is_none());
     }
 
     #[test]

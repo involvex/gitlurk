@@ -4,11 +4,12 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Now
 
-- [ ] Remaining v0.2.1 rows in `suggestions.md` (worktrees, …)
+- [ ] Remaining v0.2.1 rows in `suggestions.md` (…)
 
 ## Later
 
 - [ ] Partner Center Store resubmit — **blocked** until Authenticode (SHA256 Trusted Root) exists; do not resubmit unsigned `latest.msi`; do not convert to MSIX (see `docs/ms-store.md`)
+- [ ] Share worktrees: free announcement draft in SHARE.md
 - [ ] Share compare branches: free announcement draft in SHARE.md
 - [ ] Share blame view: free announcement draft in SHARE.md
 - [ ] Share workflow YAML viewer + CI-failure notifications: free announcement draft in SHARE.md
@@ -30,6 +31,7 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Done
 
+- [x] #32 Worktrees — `git:worktree-list`/`add`/`remove`; Branch panel list + Open/Remove + Add worktree (registers via addRepo)
 - [x] #46 Compare branches — `git:compare` three-dot diff + ahead/behind; Branch panel Diff / Compare… → Changes ComparePanel
 - [x] #43 Blame view — `git:blame` porcelain + Changes blame panel; Overview/Changes **View blame**; click SHA → History
 - [x] #3 Basic merge / rebase + abort — Branch panel Merge/Rebase + `git:merge`/`git:rebase`/`git:abort`/`git:in-progress` (no 3-way conflict UI)

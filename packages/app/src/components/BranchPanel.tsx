@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ipcInvoke } from '../ipc/client';
 import { useAppStore } from '../stores';
 import { dispatcher } from '../dispatcher';
 import { ConfirmDialog } from './ConfirmDialog';
 
 type PendingOp =
   { type: 'merge'; branch: string } | { type: 'rebase'; branch: string } | null;
+
+type WorktreeRow = {
+  path: string;
+  head: string;
+  branch: string | null;
+  bare: boolean;
+  detached: boolean;
+  locked: boolean;
+  prunable: boolean;
+};
 
 export function BranchPanel() {
   const branches = useAppStore((s) => s.branches);
@@ -29,6 +40,15 @@ export function BranchPanel() {
   const [compareOpen, setCompareOpen] = useState(false);
   const [compareBasePick, setCompareBasePick] = useState('');
   const [compareHeadPick, setCompareHeadPick] = useState('');
+  const [worktrees, setWorktrees] = useState<WorktreeRow[]>([]);
+  const [worktreesLoading, setWorktreesLoading] = useState(false);
+  const [worktreeAddOpen, setWorktreeAddOpen] = useState(false);
+  const [worktreePath, setWorktreePath] = useState('');
+  const [worktreeBranch, setWorktreeBranch] = useState('');
+  const [worktreeNewBranch, setWorktreeNewBranch] = useState('');
+  const [pendingRemoveWorktree, setPendingRemoveWorktree] = useState<
+    string | null
+  >(null);
 
   const refreshInProgress = useCallback(() => {
     if (!activeRepoPath) {
@@ -41,9 +61,32 @@ export function BranchPanel() {
       .catch(() => setInProgress(null));
   }, [activeRepoPath]);
 
+  const refreshWorktrees = useCallback(() => {
+    if (!activeRepoPath) {
+      setWorktrees([]);
+      return;
+    }
+    setWorktreesLoading(true);
+    void dispatcher
+      .listWorktrees()
+      .then(setWorktrees)
+      .catch((error) => {
+        useAppStore
+          .getState()
+          .setError(
+            error instanceof Error ? error.message : 'Failed to list worktrees',
+          );
+      })
+      .finally(() => setWorktreesLoading(false));
+  }, [activeRepoPath]);
+
   useEffect(() => {
     refreshInProgress();
   }, [refreshInProgress, loading]);
+
+  useEffect(() => {
+    refreshWorktrees();
+  }, [refreshWorktrees, loading]);
 
   const cleanupList = useMemo(() => {
     const seen = new Set<string>();
@@ -268,10 +311,160 @@ export function BranchPanel() {
         type="button"
         onClick={openCleanup}
         disabled={loading || cleanupLoading}
-        className="mb-6 w-full rounded-md border border-border px-2 py-1.5 text-xs hover:bg-surface disabled:opacity-50"
+        className="mb-4 w-full rounded-md border border-border px-2 py-1.5 text-xs hover:bg-surface disabled:opacity-50"
       >
         {cleanupLoading ? 'Loading cleanup…' : 'Clean up branches…'}
       </button>
+
+      <h3 className="mb-3 text-sm font-semibold">Worktrees</h3>
+      {worktreesLoading ? (
+        <p className="mb-2 text-[10px] text-muted">Loading worktrees…</p>
+      ) : (
+        <ul className="mb-3 max-h-40 space-y-1 overflow-y-auto">
+          {worktrees.length === 0 ? (
+            <li className="text-[10px] text-muted">No worktrees listed.</li>
+          ) : (
+            worktrees.map((wt) => {
+              const norm = (p: string) =>
+                p.replace(/\//g, '\\').toLowerCase().replace(/\\+$/, '');
+              const isActive = norm(wt.path) === norm(activeRepoPath);
+              const label =
+                wt.branch ??
+                (wt.detached ? 'detached' : wt.bare ? 'bare' : '—');
+              return (
+                <li
+                  key={wt.path}
+                  className="rounded-md border border-border/60 px-2 py-1.5"
+                >
+                  <p className="truncate font-mono text-[10px]" title={wt.path}>
+                    {wt.path}
+                  </p>
+                  <div className="mt-1 flex items-center gap-1">
+                    <span className="min-w-0 flex-1 truncate text-[10px] text-muted">
+                      {label}
+                      {wt.locked ? ' · locked' : ''}
+                      {isActive ? ' · active' : ''}
+                    </span>
+                    {!isActive && !wt.bare ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => void dispatcher.openWorktree(wt.path)}
+                          className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
+                        >
+                          Open
+                        </button>
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => setPendingRemoveWorktree(wt.path)}
+                          className="rounded border border-border px-1 py-0.5 text-[9px] text-danger hover:bg-surface disabled:opacity-40"
+                        >
+                          Remove
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })
+          )}
+        </ul>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          setWorktreeAddOpen((open) => !open);
+          setWorktreeBranch(currentBranch || branches[0] || '');
+          setWorktreeNewBranch('');
+          setWorktreePath('');
+        }}
+        disabled={loading || branches.length === 0}
+        className="mb-2 w-full rounded-md border border-border px-2 py-1.5 text-xs hover:bg-surface disabled:opacity-50"
+      >
+        {worktreeAddOpen ? 'Cancel add worktree' : 'Add worktree…'}
+      </button>
+      {worktreeAddOpen ? (
+        <div className="mb-4 rounded-md border border-border bg-surface p-3">
+          <p className="mb-2 text-[10px] text-muted">
+            Create a linked checkout at an absolute path (existing branch, or
+            new branch from a start point).
+          </p>
+          <label className="mb-1 block text-[10px] text-muted">
+            Worktree path
+          </label>
+          <div className="mb-2 flex gap-1">
+            <input
+              value={worktreePath}
+              onChange={(e) => setWorktreePath(e.target.value)}
+              placeholder="D:/repos/my-feature"
+              className="min-w-0 flex-1 rounded-md border border-border bg-surface-elevated px-2 py-1 font-mono text-[10px] outline-none focus:border-primary"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                void (async () => {
+                  const dir = await ipcInvoke('dialog:save-directory', {
+                    title: 'Worktree folder',
+                    defaultPath: activeRepoPath ?? undefined,
+                  });
+                  if (dir) setWorktreePath(dir);
+                })();
+              }}
+              className="shrink-0 rounded-md border border-border px-2 py-1 text-[10px] hover:bg-surface-elevated"
+            >
+              Browse
+            </button>
+          </div>
+          <label className="mb-1 block text-[10px] text-muted">
+            Branch / start point
+          </label>
+          <select
+            value={worktreeBranch}
+            onChange={(e) => setWorktreeBranch(e.target.value)}
+            className="mb-2 w-full rounded-md border border-border bg-surface-elevated px-2 py-1 text-xs outline-none focus:border-primary"
+          >
+            {branches.map((branch) => (
+              <option key={`wt-${branch}`} value={branch}>
+                {branch}
+              </option>
+            ))}
+          </select>
+          <label className="mb-1 block text-[10px] text-muted">
+            New branch name (optional)
+          </label>
+          <input
+            value={worktreeNewBranch}
+            onChange={(e) => setWorktreeNewBranch(e.target.value)}
+            placeholder="Leave empty to check out existing branch"
+            className="mb-2 w-full rounded-md border border-border bg-surface-elevated px-2 py-1 text-xs outline-none focus:border-primary"
+          />
+          <button
+            type="button"
+            disabled={loading || !worktreePath.trim() || !worktreeBranch}
+            onClick={() => {
+              void dispatcher
+                .addWorktree({
+                  worktreePath,
+                  branch: worktreeBranch,
+                  newBranch: worktreeNewBranch || undefined,
+                })
+                .then(() => {
+                  setWorktreeAddOpen(false);
+                  setWorktreePath('');
+                  setWorktreeNewBranch('');
+                  refreshWorktrees();
+                });
+            }}
+            className="w-full rounded-md bg-accent px-2 py-1.5 text-xs text-white disabled:opacity-50"
+          >
+            Create worktree
+          </button>
+        </div>
+      ) : (
+        <div className="mb-4" />
+      )}
 
       {cleanupOpen ? (
         <div className="mb-6 rounded-md border border-border bg-surface p-3">
@@ -440,6 +633,20 @@ export function BranchPanel() {
             const branch = pendingOp.branch;
             setPendingOp(null);
             void dispatcher.rebaseOnto(branch).then(refreshInProgress);
+          }}
+        />
+      ) : null}
+
+      {pendingRemoveWorktree ? (
+        <ConfirmDialog
+          title="Remove worktree?"
+          message={`Remove linked worktree ${pendingRemoveWorktree}? The branch tip is kept; only the checkout folder is removed.`}
+          confirmLabel="Remove"
+          onCancel={() => setPendingRemoveWorktree(null)}
+          onConfirm={() => {
+            const target = pendingRemoveWorktree;
+            setPendingRemoveWorktree(null);
+            void dispatcher.removeWorktree(target).then(refreshWorktrees);
           }}
         />
       ) : null}
