@@ -40,7 +40,7 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 | 32  | Worktree list / add / remove              | M      | `exec()` + `addRepo`/`selectRepo` can register worktree paths        | Path validation and watcher behavior need care              |
 | 43  | Blame view                                | M      | `git:show`/diff rendering exists; add `git blame --line-porcelain`   | New parser + gutter UI in `DiffPanel`                       |
 | 46  | Compare branches / refs                   | S–M    | `git:log range` already used for ahead/behind; `DiffView` exists     | Add `git:compare {a,b}` channel returning diff              |
-| 1   | Line-level staging in a hunk              | M      | `DiffPanel.splitDiffHunks` + `dispatcher.applyPatch(patch, mode)`    | Rebuild sub-patch with adjusted `@@` counts; no Rust change |
+| 1   | Line-level staging in a hunk — ✅ DONE    | M      | `buildPartialHunkPatch` + DiffPanel checkboxes → `dispatcher.stageHunk`/`unstageHunk` | Rebuilds sub-patch with adjusted `@@` counts; no Rust change |
 | 24  | Git LFS status / install / track          | M      | Generic `GitService::exec`; UI patterns exist                        | Depends on external `git-lfs` binary                        |
 | 47  | Reflog undo after amend/revert            | M      | `exec('git reflog')` + confirm dialogs + existing revert/amend flows | Destructive action; require explicit confirmation           |
 | —   | Branch rename + remote management _(new)_ | S–M    | `git_service.rs` has branch/remote basics; `exec()` available        | Add list/remove/set-url/rename commands and UI              |
