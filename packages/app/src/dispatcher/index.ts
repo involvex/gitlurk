@@ -1110,6 +1110,7 @@ export const dispatcher = {
   async selectRepo(path: string) {
     getStore().setActiveRepo(path);
     getStore().touchRepo(path);
+    getStore().clearBlame();
     getStore().setCommitLogFile(null);
     getStore().setSelectedCommitSha(null);
     getStore().setCommitDiff(null);
@@ -1942,6 +1943,7 @@ export const dispatcher = {
     const path = getStore().activeRepoPath;
     if (!path) return;
 
+    getStore().clearBlame();
     getStore().setSelectedFile(file, kind);
     getStore().setDiffLoading(true);
     getStore().setFileDiff(null);
@@ -2532,6 +2534,7 @@ export const dispatcher = {
       return;
     }
     const store = getStore();
+    store.clearBlame();
     store.setCommitLogFile(relative);
     store.setCommitLogLimit(80);
     store.setCommitLogHasMore(false);
@@ -2551,6 +2554,62 @@ export const dispatcher = {
     store.setSelectedCommitSha(null);
     store.setCommitDiff(null);
     void dispatcher.refreshCommitLog();
+  },
+
+  openBlame(file: string) {
+    const relative = file.trim().replace(/\\/g, '/');
+    if (!relative || relative.includes('..')) {
+      getStore().setError('Invalid file path for blame');
+      return;
+    }
+    const store = getStore();
+    store.setBlameFile(relative);
+    store.setBlameLines([]);
+    store.setSelectedFile(null, null);
+    store.setFileDiff(null);
+    store.setWorkspaceTab('changes');
+    store.setAppMode('workspace');
+    void dispatcher.loadBlame(relative);
+  },
+
+  clearBlame() {
+    getStore().clearBlame();
+  },
+
+  async loadBlame(file?: string) {
+    const store = getStore();
+    const path = store.activeRepoPath;
+    const target = (file ?? store.blameFile)?.trim().replace(/\\/g, '/');
+    if (!path || !target) return;
+
+    store.setBlameLoading(true);
+    try {
+      const result = await ipcInvoke('git:blame', { path, file: target });
+      if (store.blameFile !== target) return;
+      store.setBlameLines(result.lines);
+    } catch (error) {
+      store.setError(
+        error instanceof Error ? error.message : 'Failed to load blame',
+      );
+      store.clearBlame();
+    } finally {
+      store.setBlameLoading(false);
+    }
+  },
+
+  openBlameCommit(sha: string) {
+    const store = getStore();
+    const file = store.blameFile;
+    if (!sha || !file) return;
+    store.setCommitLogFile(file);
+    store.setCommitLogLimit(80);
+    store.setCommitLogHasMore(false);
+    store.setSelectedCommitSha(sha);
+    store.setCommitDiff(null);
+    store.setWorkspaceTab('history');
+    store.setAppMode('workspace');
+    void dispatcher.refreshCommitLog();
+    void dispatcher.loadCommitDiff(sha);
   },
 
   async loadCommitDiff(sha: string) {

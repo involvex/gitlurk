@@ -114,6 +114,8 @@ export interface IpcChannels {
   'git:reset': { path: string; files: string[] };
   'git:log': { path: string; limit?: number; range?: string; file?: string };
   'git:show': { path: string; sha: string; file?: string };
+  /** Line-level blame for a repo-relative file (`git blame --line-porcelain`). */
+  'git:blame': { path: string; file: string; rev?: string };
   'git:tag-list': { path: string };
   'git:tag-create': { path: string; name: string; message?: string };
   'git:tag-delete': { path: string; name: string };
@@ -408,6 +410,16 @@ export interface IpcResponses {
     }>;
   };
   'git:show': { patch: string; isBinary: boolean };
+  'git:blame': {
+    lines: Array<{
+      sha: string;
+      author: string;
+      authorTime: number;
+      summary: string;
+      content: string;
+      lineNumber: number;
+    }>;
+  };
   'git:tag-list': {
     entries: Array<{ name: string; message?: string }>;
   };

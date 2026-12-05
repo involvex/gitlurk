@@ -270,6 +270,30 @@ describe('git branch cleanup channels', () => {
   });
 });
 
+describe('git blame channel', () => {
+  test('declares blame request and line response shapes', () => {
+    const req = {
+      path: 'D:/repos/demo',
+      file: 'src/app.ts',
+      rev: 'HEAD',
+    } satisfies IpcChannels['git:blame'];
+    const res = {
+      lines: [
+        {
+          sha: 'abcdef0123456789abcdef0123456789abcdef01',
+          author: 'Ada',
+          authorTime: 1700000000,
+          summary: 'Init',
+          content: 'export {};',
+          lineNumber: 1,
+        },
+      ],
+    } satisfies IpcResponses['git:blame'];
+    expect(req.file).toBe('src/app.ts');
+    expect(res.lines[0]?.lineNumber).toBe(1);
+  });
+});
+
 describe('git merge/rebase channels', () => {
   test('declares merge, rebase, abort, and in-progress shapes', () => {
     const mergeReq = {

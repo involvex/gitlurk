@@ -342,6 +342,18 @@ pub fn git_show(
 }
 
 #[tauri::command(rename_all = "camelCase")]
+pub fn git_blame(
+    state: State<'_, AppState>,
+    path: String,
+    file: String,
+    rev: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let dir = validate_repo_path(&path)?;
+    let lines = state.git.blame_file(&dir, &file, rev.as_deref())?;
+    Ok(serde_json::json!({ "lines": lines }))
+}
+
+#[tauri::command(rename_all = "camelCase")]
 pub fn git_tag_list(state: State<'_, AppState>, path: String) -> Result<serde_json::Value, String> {
     let dir = validate_repo_path(&path)?;
     let entries = state.git.tag_list(&dir)?;

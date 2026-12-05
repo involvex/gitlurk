@@ -5,6 +5,7 @@ import { dispatcher } from '../dispatcher';
 import { ipcInvoke } from '../ipc/client';
 import { joinRepoPath } from '../lib/paths';
 import type { DiffKind } from '../stores/git-ops';
+import { BlamePanel } from './BlamePanel';
 import { DiffPanel } from './DiffPanel';
 import { ResizeHandle } from './ResizeHandle';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -117,6 +118,7 @@ export function ChangesView() {
   const commitTemplate = useAppStore((s) => s.commitTemplate);
   const currentBranch = useAppStore((s) => s.currentBranch);
   const selectedFile = useAppStore((s) => s.selectedFile);
+  const blameFile = useAppStore((s) => s.blameFile);
   const fileListWidth = useAppStore((s) => s.fileListWidth);
   const pendingDiscard = useAppStore((s) => s.pendingDiscard);
   const commitLog = useAppStore((s) => s.commitLog);
@@ -152,6 +154,7 @@ export function ChangesView() {
     const toolItems = menuItemsForTools(externalTools, 'file');
     const items: ContextMenuItem[] = [
       { id: 'history', label: 'View file history' },
+      { id: 'blame', label: 'View blame' },
       { id: 'explorer', label: 'Open in Explorer' },
       { id: 'terminal', label: 'Open in Terminal' },
     ];
@@ -345,7 +348,7 @@ export function ChangesView() {
           orientation="vertical"
           onDrag={(delta) => dispatcher.resizeFileList(delta)}
         />
-        <DiffPanel />
+        {blameFile ? <BlamePanel /> : <DiffPanel />}
       </div>
 
       <BoundContextMenu
@@ -356,6 +359,8 @@ export function ChangesView() {
           const absolute = joinRepoPath(activeRepoPath, file);
           if (id === 'history') {
             dispatcher.openFileHistory(file);
+          } else if (id === 'blame') {
+            dispatcher.openBlame(file);
           } else if (id === 'explorer') {
             void dispatcher.revealInExplorer(absolute);
           } else if (id === 'terminal') {

@@ -295,22 +295,31 @@ export function DiffPanel() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <header className="flex items-center justify-between border-b border-border px-4 py-2">
+      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
         <div>
           <h3 className="font-mono text-sm">{selectedFile}</h3>
           <p className="text-xs text-muted capitalize">{diffKind}</p>
         </div>
-        <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-muted">
-          <input
-            type="checkbox"
-            checked={diffIgnoreWhitespace}
-            onChange={(e) =>
-              void dispatcher.setDiffIgnoreWhitespace(e.target.checked)
-            }
-            className="h-3 w-3"
-          />
-          Ignore whitespace
-        </label>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => dispatcher.openBlame(selectedFile)}
+            className="rounded-md border border-border px-2 py-1 text-[10px] hover:bg-surface-elevated"
+          >
+            View blame
+          </button>
+          <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-muted">
+            <input
+              type="checkbox"
+              checked={diffIgnoreWhitespace}
+              onChange={(e) =>
+                void dispatcher.setDiffIgnoreWhitespace(e.target.checked)
+              }
+              className="h-3 w-3"
+            />
+            Ignore whitespace
+          </label>
+        </div>
       </header>
       <div className="min-h-0 flex-1 overflow-auto p-2">
         {canStageHunks ? (

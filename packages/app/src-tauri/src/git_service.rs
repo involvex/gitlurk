@@ -47,6 +47,17 @@ pub struct DiffResult {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BlameLine {
+    pub sha: String,
+    pub author: String,
+    pub author_time: i64,
+    pub summary: String,
+    pub content: String,
+    pub line_number: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct GitStatusResult {
     pub staged: Vec<String>,
     pub unstaged: Vec<String>,
@@ -953,6 +964,32 @@ impl GitService {
         Ok(DiffResult { patch, is_binary })
     }
 
+    /// Line-level blame via `git blame --line-porcelain`.
+    pub fn blame_file(
+        &self,
+        dir: &Path,
+        file: &str,
+        rev: Option<&str>,
+    ) -> Result<Vec<BlameLine>, String> {
+        let validated = validate_repo_relative_file(file)?;
+        let mut args = vec!["blame".to_string(), "--line-porcelain".to_string()];
+        if let Some(r) = rev {
+            let trimmed = r.trim();
+            if !trimmed.is_empty() {
+                validate_blame_rev(trimmed)?;
+                args.push(trimmed.to_string());
+            }
+        }
+        args.push("--".to_string());
+        args.push(validated.to_string());
+        let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+        let output = self.exec(&arg_refs, dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(parse_blame_porcelain(&String::from_utf8_lossy(&output.stdout)))
+    }
+
     pub fn tag_list(&self, dir: &Path) -> Result<Vec<TagEntry>, String> {
         let output = self.exec(
             &[
@@ -1165,6 +1202,91 @@ fn validate_branch_name(name: &str) -> Result<&str, String> {
     Ok(trimmed)
 }
 
+/// Allow HEAD / common symbolic revs or a hex SHA prefix for blame.
+fn validate_blame_rev(rev: &str) -> Result<(), String> {
+    if rev == "HEAD" || rev == "@" {
+        return Ok(());
+    }
+    if rev.chars().all(|c| c.is_ascii_hexdigit()) && (4..=40).contains(&rev.len()) {
+        return Ok(());
+    }
+    Err("Invalid blame revision".into())
+}
+
+/// Parse `git blame --line-porcelain` stdout into per-line records.
+fn parse_blame_porcelain(stdout: &str) -> Vec<BlameLine> {
+    let mut lines = Vec::new();
+    let mut sha = String::new();
+    let mut author = String::new();
+    let mut author_time: i64 = 0;
+    let mut summary = String::new();
+    let mut line_number: u32 = 0;
+    let mut expect_content = false;
+
+    for raw in stdout.split_inclusive('\n') {
+        let line = raw.trim_end_matches(['\r', '\n']);
+        if expect_content {
+            let content = line.strip_prefix('\t').unwrap_or(line).to_string();
+            lines.push(BlameLine {
+                sha: sha.clone(),
+                author: author.clone(),
+                author_time,
+                summary: summary.clone(),
+                content,
+                line_number,
+            });
+            expect_content = false;
+            continue;
+        }
+
+        if line.starts_with('\t') {
+            // Fallback if a content line arrives without prior header close.
+            let content = line[1..].to_string();
+            lines.push(BlameLine {
+                sha: sha.clone(),
+                author: author.clone(),
+                author_time,
+                summary: summary.clone(),
+                content,
+                line_number,
+            });
+            continue;
+        }
+
+        if line.is_empty() {
+            continue;
+        }
+
+        if let Some((maybe_sha, rest)) = line.split_once(' ') {
+            if maybe_sha.len() == 40
+                && maybe_sha.chars().all(|c| c.is_ascii_hexdigit())
+            {
+                sha = maybe_sha.to_string();
+                // header: <sha> <orig> <final> [group]
+                let parts: Vec<&str> = rest.split_whitespace().collect();
+                if parts.len() >= 2 {
+                    if let Ok(n) = parts[1].parse::<u32>() {
+                        line_number = n;
+                    }
+                }
+                continue;
+            }
+        }
+
+        if let Some(value) = line.strip_prefix("author ") {
+            author = value.to_string();
+        } else if let Some(value) = line.strip_prefix("author-time ") {
+            author_time = value.parse().unwrap_or(0);
+        } else if let Some(value) = line.strip_prefix("summary ") {
+            summary = value.to_string();
+        } else if line.starts_with("filename ") {
+            expect_content = true;
+        }
+    }
+
+    lines
+}
+
 /// Reject absolute paths and `..` so pathspecs stay inside the repo worktree.
 fn validate_repo_relative_file(file: &str) -> Result<&str, String> {
     let trimmed = file.trim();
@@ -1228,8 +1350,8 @@ fn find_bundled_git(extra_paths: &[PathBuf]) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::{
-        is_protected_branch, parse_status_branch_header, validate_branch_name,
-        validate_repo_relative_file,
+        is_protected_branch, parse_blame_porcelain, parse_status_branch_header,
+        validate_blame_rev, validate_branch_name, validate_repo_relative_file,
     };
 
     #[test]
@@ -1285,5 +1407,66 @@ mod tests {
         assert_eq!(validate_branch_name("feature/x").unwrap(), "feature/x");
         assert!(validate_branch_name("-bad").is_err());
         assert!(validate_branch_name("has space").is_err());
+    }
+
+    #[test]
+    fn validates_blame_revs() {
+        assert!(validate_blame_rev("HEAD").is_ok());
+        assert!(validate_blame_rev("abcdef12").is_ok());
+        assert!(validate_blame_rev("../evil").is_err());
+        assert!(validate_blame_rev("main").is_err());
+    }
+
+    #[test]
+    fn parses_blame_porcelain_lines() {
+        let sample = "\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 1 1 2
+author Alice
+author-mail <a@example.com>
+author-time 1700000000
+author-tz +0000
+committer Alice
+committer-mail <a@example.com>
+committer-time 1700000000
+committer-tz +0000
+summary First line
+filename src/demo.ts
+\tconst a = 1;
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 2 2
+author Alice
+author-mail <a@example.com>
+author-time 1700000000
+author-tz +0000
+committer Alice
+committer-mail <a@example.com>
+committer-time 1700000000
+committer-tz +0000
+summary First line
+filename src/demo.ts
+\tconst b = 2;
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 3 3 1
+author Bob
+author-mail <b@example.com>
+author-time 1700001000
+author-tz +0000
+committer Bob
+committer-mail <b@example.com>
+committer-time 1700001000
+committer-tz +0000
+summary Second author
+filename src/demo.ts
+\tconst c = 3;
+";
+        let lines = parse_blame_porcelain(sample);
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[0].sha, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        assert_eq!(lines[0].author, "Alice");
+        assert_eq!(lines[0].author_time, 1700000000);
+        assert_eq!(lines[0].summary, "First line");
+        assert_eq!(lines[0].content, "const a = 1;");
+        assert_eq!(lines[0].line_number, 1);
+        assert_eq!(lines[2].author, "Bob");
+        assert_eq!(lines[2].content, "const c = 3;");
+        assert_eq!(lines[2].line_number, 3);
     }
 }
