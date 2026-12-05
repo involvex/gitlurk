@@ -46,3 +46,57 @@ jobs:
 
       - name: Build frontend
         run: bun run --filter @gitlurk/app build
+
+  # Unsigned MSIX for Partner Center upload (Store re-signs). Does not replace MSI releases.
+  msix-package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build workspace packages
+        run: |
+          bun run --filter @gitlurk/shared build
+          bun run --filter @gitlurk/git build
+          bun run --filter @gitlurk/gh build
+          bun run --filter @gitlurk/plugin-sdk build
+          bun run --filter @gitlurk/app typecheck
+          bun run --filter @gitlurk/app build
+
+      - name: Download portable Git
+        shell: pwsh
+        run: ./scripts/download-portable-git.ps1
+
+      - name: Prepare Tauri resource manifest
+        shell: pwsh
+        run: ./scripts/prepare-tauri-resources.ps1
+
+      - name: Build Store MSI and pack MSIX
+        shell: pwsh
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/packages/app/src-tauri/target-msix-ci
+        run: |
+          Push-Location packages/app
+          $env:GITLURK_STORE_BUILD = '1'
+          $env:VITE_GITLURK_STORE = '1'
+          bunx tauri build --features store --config src-tauri/tauri.store.conf.json
+          Pop-Location
+          git restore packages/app/src-tauri/tauri.conf.json
+          $msi = Get-ChildItem -Path "$env:CARGO_TARGET_DIR/release/bundle/msi" -Filter '*.msi' |
+            Select-Object -First 1
+          if (-not $msi) { throw 'Store MSI not found after tauri build' }
+          pwsh -File ./scripts/build-msix.ps1 -MsiPath $msi.FullName
+
+      - name: Upload MSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-msix
+          path: packages/msix/dist/*.msix
