@@ -1,0 +1,197 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+  Builds an unsigned .msix for Microsoft Store upload (Store re-signs the package).
+
+.PARAMETER MsiPath
+  Store MSI from scripts/build-store.ps1 or release bundle. If omitted, runs build-store.ps1.
+
+.PARAMETER OutputDir
+  Directory for the generated .msix (default: packages/msix/dist).
+
+  Partner Center placeholders — set before running (see docs/msix.md):
+    MSIX_IDENTITY_NAME
+    MSIX_PUBLISHER              (include CN= prefix exactly as Partner Center shows)
+    MSIX_PUBLISHER_DISPLAY_NAME
+#>
+param(
+  [string]$MsiPath,
+  [string]$OutputDir,
+  [string]$CargoTargetDir = $env:CARGO_TARGET_DIR
+)
+
+$ErrorActionPreference = 'Stop'
+
+function Ensure-Dir([string]$Path) {
+  if (-not (Test-Path $Path)) {
+    New-Item -ItemType Directory -Path $Path -Force | Out-Null
+  }
+}
+
+$Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$MsixRoot = Join-Path $Root 'packages/msix'
+$ManifestTemplate = Join-Path $MsixRoot 'Package.appxmanifest.template.xml'
+$TauriConf = Join-Path $Root 'packages/app/src-tauri/tauri.conf.json'
+
+if (-not $OutputDir) {
+  $OutputDir = Join-Path $MsixRoot 'dist'
+}
+Ensure-Dir $OutputDir
+
+function Find-MakeAppx {
+  $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+  if (-not (Test-Path $kits)) {
+    throw 'Windows SDK not found (expected under Program Files (x86)\Windows Kits\10). Use windows-latest in CI.'
+  }
+  $exe = Get-ChildItem -Path $kits -Recurse -Filter 'makeappx.exe' -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -match '\\x64\\' } |
+    Sort-Object FullName -Descending |
+    Select-Object -First 1
+  if (-not $exe) {
+    throw 'makeappx.exe not found in Windows SDK'
+  }
+  return $exe.FullName
+}
+
+function Get-AppVersionQuad {
+  $config = Get-Content $TauriConf -Raw | ConvertFrom-Json
+  $parts = $config.version -split '\.'
+  if ($parts.Count -lt 3) {
+    throw "tauri.conf.json version must be semver (x.y.z): $($config.version)"
+  }
+  return "$($parts[0]).$($parts[1]).$($parts[2]).0"
+}
+
+function Find-Msi([string[]]$Dirs) {
+  foreach ($dir in $Dirs) {
+    if (-not (Test-Path $dir)) { continue }
+    $msi = Get-ChildItem -Path $dir -Filter '*.msi' -ErrorAction SilentlyContinue |
+      Where-Object { $_.Name -notmatch '\.sig$' } |
+      Sort-Object LastWriteTime -Descending |
+      Select-Object -First 1
+    if ($msi) { return $msi.FullName }
+  }
+  return $null
+}
+
+function Invoke-MsiAdminExtract([string]$Msi, [string]$ExtractRoot) {
+  if (Test-Path $ExtractRoot) {
+    Remove-Item -Recurse -Force $ExtractRoot
+  }
+  New-Item -ItemType Directory -Path $ExtractRoot -Force | Out-Null
+  Write-Host "msiexec /a `"$Msi`" /qn TARGETDIR=`"$ExtractRoot`""
+  $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList @(
+    '/a',
+    $Msi,
+    '/qn',
+    "TARGETDIR=$ExtractRoot"
+  ) -Wait -PassThru
+  if ($proc.ExitCode -ne 0) {
+    throw "msiexec administrative install failed with exit code $($proc.ExitCode)"
+  }
+}
+
+function Find-InstallPayloadRoot([string]$ExtractRoot) {
+  $exes = Get-ChildItem -Path $ExtractRoot -Recurse -Filter '*.exe' -ErrorAction SilentlyContinue |
+    Where-Object {
+      $_.Name -notmatch '^(unins|msiexec|git|gh)\.exe$' -and
+      $_.DirectoryName -notmatch '\\git\\|\\gh\\'
+    }
+  $main = $exes | Where-Object { $_.Name -match 'GitLurk|gitlurk-desktop' } | Select-Object -First 1
+  if (-not $main) {
+    $main = $exes | Select-Object -First 1
+  }
+  if (-not $main) {
+    throw "No application exe found under administrative extract: $ExtractRoot"
+  }
+  return @{
+    Root = $main.Directory.FullName
+    Executable = $main.Name
+  }
+}
+
+$identityName = $env:MSIX_IDENTITY_NAME
+if (-not $identityName) { $identityName = '__PARTNER_CENTER_IDENTITY_NAME__' }
+
+$publisher = $env:MSIX_PUBLISHER
+if (-not $publisher) { $publisher = 'CN=__PARTNER_CENTER_PUBLISHER__' }
+
+$publisherDisplay = $env:MSIX_PUBLISHER_DISPLAY_NAME
+if (-not $publisherDisplay) { $publisherDisplay = '__PARTNER_CENTER_PUBLISHER_DISPLAY_NAME__' }
+
+$versionQuad = Get-AppVersionQuad
+
+& (Join-Path $PSScriptRoot 'generate-msix-assets.ps1')
+
+if (-not $MsiPath) {
+  Write-Host 'No -MsiPath; building Store MSI via build-store.ps1…'
+  & (Join-Path $PSScriptRoot 'build-store.ps1')
+  if ($CargoTargetDir) {
+    $msiDirs = @(
+      (Join-Path $CargoTargetDir 'release/bundle/msi'),
+      (Join-Path $Root 'packages/app/src-tauri/target-store/release/bundle/msi'),
+      (Join-Path $Root 'packages/app/src-tauri/target/release/bundle/msi')
+    )
+  } else {
+    $msiDirs = @(
+      (Join-Path $Root 'packages/app/src-tauri/target-store/release/bundle/msi'),
+      (Join-Path $Root 'packages/app/src-tauri/target/release/bundle/msi')
+    )
+  }
+  $MsiPath = Find-Msi $msiDirs
+}
+if (-not $MsiPath -or -not (Test-Path $MsiPath)) {
+  throw "MSI not found. Pass -MsiPath or build Store MSI first."
+}
+Write-Host "Using MSI: $MsiPath"
+
+$extractRoot = Join-Path $env:TEMP "gitlurk-msix-extract-$(New-Guid)"
+try {
+  Invoke-MsiAdminExtract -Msi $MsiPath -ExtractRoot $extractRoot
+  $payload = Find-InstallPayloadRoot -ExtractRoot $extractRoot
+  Write-Host "Payload root: $($payload.Root)"
+  Write-Host "Executable: $($payload.Executable)"
+
+  $stageDir = Join-Path $env:TEMP "gitlurk-msix-stage-$(New-Guid)"
+  if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
+  New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+
+  Copy-Item -Path (Join-Path $payload.Root '*') -Destination $stageDir -Recurse -Force
+  $assetsSrc = Join-Path $MsixRoot 'Assets'
+  Copy-Item -Path $assetsSrc -Destination (Join-Path $stageDir 'Assets') -Recurse -Force
+
+  $manifestText = Get-Content $ManifestTemplate -Raw
+  $manifestText = $manifestText.Replace('__MSIX_IDENTITY_NAME__', $identityName)
+  $manifestText = $manifestText.Replace('__MSIX_PUBLISHER__', $publisher)
+  $manifestText = $manifestText.Replace('__MSIX_PUBLISHER_DISPLAY_NAME__', $publisherDisplay)
+  $manifestText = $manifestText.Replace('__MSIX_VERSION__', $versionQuad)
+  $manifestText = $manifestText.Replace('__MSIX_EXECUTABLE__', $payload.Executable)
+
+  $manifestOut = Join-Path $stageDir 'AppxManifest.xml'
+  [System.IO.File]::WriteAllText($manifestOut, $manifestText)
+
+  $msiBase = [System.IO.Path]::GetFileNameWithoutExtension($MsiPath)
+  $msixName = if ($msiBase -match 'GitLurk') { "$msiBase.msix" } else { "GitLurk.Desktop_$versionQuad`_x64_en-US.msix" }
+  $msixPath = Join-Path $OutputDir $msixName
+
+  $makeappx = Find-MakeAppx
+  $packArgs = @('pack', '/o', '/v', '/d', "`"$stageDir`"", '/p', "`"$msixPath`"")
+  Write-Host "$makeappx $($packArgs -join ' ')"
+  & $makeappx @packArgs
+  if ($LASTEXITCODE -ne 0) {
+    throw "makeappx pack failed with exit code $LASTEXITCODE"
+  }
+
+  $validateDir = Join-Path $env:TEMP "gitlurk-msix-validate-$(New-Guid)"
+  New-Item -ItemType Directory -Path $validateDir -Force | Out-Null
+  & $makeappx unpack /p "`"$msixPath`"" /d "`"$validateDir`"" /o
+  if ($LASTEXITCODE -ne 0) {
+    throw "makeappx unpack validation failed"
+  }
+  Remove-Item -Recurse -Force $validateDir
+
+  Write-Host "Store MSIX (unsigned): $msixPath"
+  Write-Host "Partner Center placeholders still set unless MSIX_* environment variables were provided."
+} finally {
+  if (Test-Path $extractRoot) { Remove-Item -Recurse -Force $extractRoot -ErrorAction SilentlyContinue }
+}

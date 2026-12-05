@@ -1,9 +1,9 @@
 # Microsoft Store — EXE/MSI submission prep
 
-GitLurk Desktop is listed as an **EXE or MSI app** (not MSIX). Prefer submitting
-the **MSI**. MSIX fights Explorer `reg import` shell verbs and the self-updater
-used by non-Store builds. Do **not** convert the product to MSIX for Store
-certification.
+GitLurk Desktop was prepared as an **EXE or MSI app** when Authenticode on MSI was
+the planned path. If you have **no code-signing budget**, use the **unsigned MSIX**
+build in [`msix.md`](./msix.md) so Partner Center/Store re-signs the package (policy
+10.2.9 on unsigned MSI URL submissions). MSI/NSIS remain the GitHub Release channel.
 
 ## Certification status (blocked)
 
