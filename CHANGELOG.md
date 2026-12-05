@@ -4,6 +4,24 @@ All notable changes to GitLurk Desktop.
 
 ## [Unreleased]
 
+- feat(git): list, add, and remove worktrees from Branch panel ([0f8db40](https://github.com/involvex/gitlurk/commit/0f8db40))
+- feat(git): compare two branches with three-dot diff ([43dbcc1](https://github.com/involvex/gitlurk/commit/43dbcc1))
+- feat(git): add blame view with porcelain IPC and History jump ([86dbf37](https://github.com/involvex/gitlurk/commit/86dbf37))
+- feat(git): basic merge, rebase, and abort from Branch panel ([c594a47](https://github.com/involvex/gitlurk/commit/c594a47))
+- style: prettier Store docs and partial-hunk ([8f8b90b](https://github.com/involvex/gitlurk/commit/8f8b90b))
+- feat(app): stage or unstage selected diff lines in a hunk ([f04f4fa](https://github.com/involvex/gitlurk/commit/f04f4fa))
+- docs(store): pause Store resubmit; roadmap line-level staging ([5803649](https://github.com/involvex/gitlurk/commit/5803649))
+- fix(security): close CodeQL and Dependabot alerts ([67c15fe](https://github.com/involvex/gitlurk/commit/67c15fe))
+- style(store): prettier Pages and ms-store files ([5d6d9dc](https://github.com/involvex/gitlurk/commit/5d6d9dc))
+- feat(store): host MSI and listing pages on GitHub Pages ([40e6354](https://github.com/involvex/gitlurk/commit/40e6354))
+- fix(store): use CARGO_TARGET_DIR and ignore MinGit download noise ([e630581](https://github.com/involvex/gitlurk/commit/e630581))
+- fix(store): guard downloadAndInstallUpdate on Store builds ([3c9b80b](https://github.com/involvex/gitlurk/commit/3c9b80b))
+- style(store): prettier ms-store docs and updater ([5108d54](https://github.com/involvex/gitlurk/commit/5108d54))
+- feat(store): prepare Microsoft Store MSI path with updater disabled ([8d9a753](https://github.com/involvex/gitlurk/commit/8d9a753))
+
+## [v0.1.11](https://github.com/involvex/gitlurk/releases/tag/v0.1.11) - 2026-12-03
+
+- v0.1.11 ([e43e3ae](https://github.com/involvex/gitlurk/commit/e43e3ae))
 - fix(app): address workflow viewer review and prettier ([595b7cd](https://github.com/involvex/gitlurk/commit/595b7cd))
 - feat(app): add workflow YAML viewer, run filters, and CI failure notifies ([9a058d6](https://github.com/involvex/gitlurk/commit/9a058d6))
 - fix(plugins): remove duplicate AGENTS note and fix Prettier ([e4b1e85](https://github.com/involvex/gitlurk/commit/e4b1e85))
