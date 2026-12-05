@@ -4,11 +4,11 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Now
 
-- [ ] Remaining v0.2.1 rows in `suggestions.md` (after Store MSI upload)
+- [ ] Remaining v0.2.1 rows in `suggestions.md` (basic merge/rebase, worktrees, blame, …)
 
 ## Later
 
-- [ ] Partner Center: submit Store MSI + screenshots + age rating (prep in `docs/ms-store.md`)
+- [ ] Partner Center Store resubmit — **blocked** until Authenticode (SHA256 Trusted Root) exists; do not resubmit unsigned `latest.msi`; do not convert to MSIX (see `docs/ms-store.md`)
 - [ ] Share workflow YAML viewer + CI-failure notifications: free announcement draft in SHARE.md
 - [ ] Share plugin-contributed commands: free announcement draft in SHARE.md
 - [ ] Share branch cleanup: free announcement draft in SHARE.md
@@ -28,7 +28,8 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Done
 
-- [x] Microsoft Store EXE/MSI prep — privacy policy, Partner Center checklist, `scripts/build-store.ps1` (updater off)
+- [x] #1 Line-level staging inside a hunk — selectable add/del lines + `buildPartialHunkPatch` → `git:apply-cached`
+- [x] Microsoft Store EXE/MSI prep — privacy policy, Partner Center checklist, `scripts/build-store.ps1` (updater off); Store resubmit blocked until Authenticode
 - [x] #10 Workflow YAML viewer + CI-failure notifications — CI dialog Workflow tab + run filters; fetch poll OS notify on newly failed runs
 - [x] #52 Plugin-contributed commands — manifest `contributes.commands` listed/invoked via host; Plugins panel + palette
 - [x] #45 Branch cleanup (merged/stale) — Branch panel cleanup candidates + delete; protects current/main/master
