@@ -10,11 +10,11 @@ certification.
 Partner Center declined a submission under policy **10.2.9 Security - Package
 Submissions**:
 
-| Field | Value |
-| ----- | ----- |
-| Package URL | `https://involvex.github.io/gitlurk/installers/latest.msi` |
-| Code signing type | **Unsigned** |
-| Requirement | Package and PE files must be signed SHA256+ with a cert that chains to the Microsoft Trusted Root Program (or Azure Trusted Signing) |
+| Field             | Value                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Package URL       | `https://involvex.github.io/gitlurk/installers/latest.msi`                                                                           |
+| Code signing type | **Unsigned**                                                                                                                         |
+| Requirement       | Package and PE files must be signed SHA256+ with a cert that chains to the Microsoft Trusted Root Program (or Azure Trusted Signing) |
 
 **Do not resubmit `latest.msi` (or any other package URL) until**
 `signtool verify /pa` on that MSI shows a SHA256 Authenticode signature.
@@ -23,10 +23,10 @@ Submissions**:
 
 These are different signatures. Do not treat one as the other.
 
-| Signature | Where | What it is for |
-| --------- | ----- | -------------- |
-| Tauri updater **minisign** (`.msi.sig`) | GitHub Releases / `TAURI_SIGNING_PRIVATE_KEY` in **Release Windows** | In-app updater verification. The Store ignores it. |
-| Windows **Authenticode** | `signtool` during `tauri build` | Partner Center 10.2.9 / SmartScreen. Requires a paid OV/EV code-signing cert (or Trusted Signing). |
+| Signature                               | Where                                                                | What it is for                                                                                     |
+| --------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Tauri updater **minisign** (`.msi.sig`) | GitHub Releases / `TAURI_SIGNING_PRIVATE_KEY` in **Release Windows** | In-app updater verification. The Store ignores it.                                                 |
+| Windows **Authenticode**                | `signtool` during `tauri build`                                      | Partner Center 10.2.9 / SmartScreen. Requires a paid OV/EV code-signing cert (or Trusted Signing). |
 
 GitHub Releases can host a signed MSI after Authenticode exists. GitHub does
 not mint that certificate. Self-signed certs fail 10.2.9 the same way unsigned

@@ -26,8 +26,7 @@ export interface ParsedHunk {
   body: HunkBodyLine[];
 }
 
-const HUNK_HEADER_RE =
-  /^@@\s+-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?\s@@(.*)$/;
+const HUNK_HEADER_RE = /^@@\s+-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?\s@@(.*)$/;
 
 export function parseHunk(hunk: string): ParsedHunk | null {
   const lines = hunk.replace(/\r\n/g, '\n').split('\n');
@@ -79,7 +78,9 @@ export function parseHunk(hunk: string): ParsedHunk | null {
 }
 
 export function changeLineIndexes(body: HunkBodyLine[]): number[] {
-  return body.filter((l) => l.kind === 'add' || l.kind === 'del').map((l) => l.index);
+  return body
+    .filter((l) => l.kind === 'add' || l.kind === 'del')
+    .map((l) => l.index);
 }
 
 /**
