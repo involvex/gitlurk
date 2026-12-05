@@ -1,7 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppStore } from '../stores';
 import { dispatcher } from '../dispatcher';
 import { ConfirmDialog } from './ConfirmDialog';
+
+type PendingOp =
+  { type: 'merge'; branch: string } | { type: 'rebase'; branch: string } | null;
 
 export function BranchPanel() {
   const branches = useAppStore((s) => s.branches);
@@ -21,6 +24,23 @@ export function BranchPanel() {
     () => new Set(),
   );
   const [pendingCleanupDelete, setPendingCleanupDelete] = useState(false);
+  const [pendingOp, setPendingOp] = useState<PendingOp>(null);
+  const [inProgress, setInProgress] = useState<'merge' | 'rebase' | null>(null);
+
+  const refreshInProgress = useCallback(() => {
+    if (!activeRepoPath) {
+      setInProgress(null);
+      return;
+    }
+    void dispatcher
+      .getGitInProgress()
+      .then(setInProgress)
+      .catch(() => setInProgress(null));
+  }, [activeRepoPath]);
+
+  useEffect(() => {
+    refreshInProgress();
+  }, [refreshInProgress, loading]);
 
   const cleanupList = useMemo(() => {
     const seen = new Set<string>();
@@ -79,20 +99,64 @@ export function BranchPanel() {
   return (
     <aside className="shrink-0 border-l border-border bg-surface-elevated p-4">
       <h3 className="mb-3 text-sm font-semibold">Branches</h3>
-      <ul className="mb-4 max-h-48 space-y-1 overflow-y-auto">
+
+      {inProgress ? (
+        <div className="mb-3 rounded-md border border-danger/40 bg-danger/10 px-2 py-2">
+          <p className="mb-2 text-[11px] text-danger">
+            {inProgress === 'merge'
+              ? 'Merge in progress (conflicts or unfinished).'
+              : 'Rebase in progress (conflicts or unfinished).'}{' '}
+            No conflict editor yet — abort or finish in a terminal.
+          </p>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              void dispatcher.abortGitOperation().then(refreshInProgress);
+            }}
+            className="w-full rounded-md border border-danger/40 px-2 py-1 text-[11px] text-danger hover:bg-danger/10 disabled:opacity-50"
+          >
+            Abort {inProgress}
+          </button>
+        </div>
+      ) : null}
+
+      <ul className="mb-4 max-h-56 space-y-1 overflow-y-auto">
         {branches.map((branch) => (
-          <li key={branch}>
-            <button
-              type="button"
-              onClick={() => void dispatcher.checkoutBranch(branch)}
-              className={`w-full rounded-md px-2 py-1.5 text-left text-xs ${
-                branch === currentBranch
-                  ? 'bg-primary/20 text-primary'
-                  : 'hover:bg-surface'
-              }`}
-            >
-              {branch}
-            </button>
+          <li key={branch} className="rounded-md hover:bg-surface">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => void dispatcher.checkoutBranch(branch)}
+                className={`min-w-0 flex-1 rounded-md px-2 py-1.5 text-left text-xs ${
+                  branch === currentBranch ? 'bg-primary/20 text-primary' : ''
+                }`}
+              >
+                {branch}
+              </button>
+              {branch !== currentBranch ? (
+                <div className="flex shrink-0 gap-0.5 pr-1">
+                  <button
+                    type="button"
+                    title={`Merge ${branch} into ${currentBranch || 'current'}`}
+                    disabled={!!inProgress || loading}
+                    onClick={() => setPendingOp({ type: 'merge', branch })}
+                    className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
+                  >
+                    Merge
+                  </button>
+                  <button
+                    type="button"
+                    title={`Rebase ${currentBranch || 'current'} onto ${branch}`}
+                    disabled={!!inProgress || loading}
+                    onClick={() => setPendingOp({ type: 'rebase', branch })}
+                    className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
+                  >
+                    Rebase
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </li>
         ))}
       </ul>
@@ -262,6 +326,34 @@ export function BranchPanel() {
               setCleanupOpen(false);
               setSelectedCleanup(new Set());
             })();
+          }}
+        />
+      ) : null}
+
+      {pendingOp?.type === 'merge' ? (
+        <ConfirmDialog
+          title="Merge branch?"
+          message={`Merge ${pendingOp.branch} into ${currentBranch || 'the current branch'}? Conflicts must be resolved outside GitLurk for now (or Abort).`}
+          confirmLabel="Merge"
+          onCancel={() => setPendingOp(null)}
+          onConfirm={() => {
+            const branch = pendingOp.branch;
+            setPendingOp(null);
+            void dispatcher.mergeBranch(branch).then(refreshInProgress);
+          }}
+        />
+      ) : null}
+
+      {pendingOp?.type === 'rebase' ? (
+        <ConfirmDialog
+          title="Rebase onto branch?"
+          message={`Rebase ${currentBranch || 'the current branch'} onto ${pendingOp.branch}? Conflicts must be resolved outside GitLurk for now (or Abort).`}
+          confirmLabel="Rebase"
+          onCancel={() => setPendingOp(null)}
+          onConfirm={() => {
+            const branch = pendingOp.branch;
+            setPendingOp(null);
+            void dispatcher.rebaseOnto(branch).then(refreshInProgress);
           }}
         />
       ) : null}

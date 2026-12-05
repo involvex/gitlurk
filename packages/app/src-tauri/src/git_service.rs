@@ -329,6 +329,76 @@ impl GitService {
         Ok(())
     }
 
+    /// Merge `branch` into HEAD. Conflicts leave the repo mid-merge; use `abort`.
+    pub fn merge_branch(&self, dir: &Path, branch: &str) -> Result<(), String> {
+        let branch = validate_branch_name(branch)?;
+        let output = self.exec(&["merge", "--no-edit", branch], dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(())
+    }
+
+    /// Rebase HEAD onto `branch`. Conflicts leave the repo mid-rebase; use `abort`.
+    pub fn rebase_onto(&self, dir: &Path, branch: &str) -> Result<(), String> {
+        let branch = validate_branch_name(branch)?;
+        let output = self.exec(&["rebase", branch], dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(())
+    }
+
+    /// Returns `"merge"`, `"rebase"`, or `None` for an in-progress integration.
+    pub fn in_progress_kind(&self, dir: &Path) -> Result<Option<&'static str>, String> {
+        if self.git_path_exists(dir, "MERGE_HEAD")? {
+            return Ok(Some("merge"));
+        }
+        if self.git_path_exists(dir, "rebase-merge")?
+            || self.git_path_exists(dir, "rebase-apply")?
+        {
+            return Ok(Some("rebase"));
+        }
+        Ok(None)
+    }
+
+    pub fn abort_in_progress(&self, dir: &Path) -> Result<(), String> {
+        match self.in_progress_kind(dir)? {
+            Some("merge") => {
+                let output = self.exec(&["merge", "--abort"], dir)?;
+                if !output.status.success() {
+                    return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+                }
+                Ok(())
+            }
+            Some("rebase") => {
+                let output = self.exec(&["rebase", "--abort"], dir)?;
+                if !output.status.success() {
+                    return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+                }
+                Ok(())
+            }
+            _ => Err("No merge or rebase in progress".into()),
+        }
+    }
+
+    fn git_path_exists(&self, dir: &Path, name: &str) -> Result<bool, String> {
+        let output = self.exec(&["rev-parse", "--git-path", name], dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        let rel = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if rel.is_empty() {
+            return Ok(false);
+        }
+        let path = if Path::new(&rel).is_absolute() {
+            PathBuf::from(rel)
+        } else {
+            dir.join(rel)
+        };
+        Ok(path.exists())
+    }
+
     pub fn revert_commit(&self, dir: &Path, sha: &str) -> Result<(), String> {
         if !sha.chars().all(|c| c.is_ascii_hexdigit()) || sha.len() < 4 {
             return Err("Invalid commit SHA".into());

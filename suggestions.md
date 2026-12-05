@@ -35,7 +35,7 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 
 | #   | Item                                      | Effort | Anchor (proof it's doable)                                                            | Caveat                                                       |
 | --- | ----------------------------------------- | ------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| 3   | Basic merge / rebase + abort              | M      | `GitService::exec()` + branch/confirm UI patterns                                     | **Skip 3-way conflict viewer** for v0.2.x                    |
+| 3   | Basic merge / rebase + abort — ✅ DONE    | M      | Branch panel Merge/Rebase + `git:merge`/`rebase`/`abort`/`in-progress`                | **Skip 3-way conflict viewer** for v0.2.x                    |
 | 23  | Submodule status / init / update          | M      | `git:clone {recurseSubmodules}` exists; `exec()` wrappers are cheap                   | Add right-rail/panel UI and status parsing                   |
 | 32  | Worktree list / add / remove              | M      | `exec()` + `addRepo`/`selectRepo` can register worktree paths                         | Path validation and watcher behavior need care               |
 | 43  | Blame view                                | M      | `git:show`/diff rendering exists; add `git blame --line-porcelain`                    | New parser + gutter UI in `DiffPanel`                        |
