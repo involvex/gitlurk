@@ -126,6 +126,14 @@ export interface IpcChannels {
   'git:commit-fixup': { path: string; sha: string };
   'git:cherry-pick': { path: string; sha: string };
   'git:revert': { path: string; sha: string };
+  /** Merge `branch` into HEAD (no conflict UI yet). */
+  'git:merge': { path: string; branch: string };
+  /** Rebase HEAD onto `branch` (no conflict UI yet). */
+  'git:rebase': { path: string; branch: string };
+  /** Abort an in-progress merge or rebase. */
+  'git:abort': { path: string };
+  /** Which integration op is in progress, if any. */
+  'git:in-progress': { path: string };
   'git:blob-content': {
     path: string;
     /** 'HEAD' or ':0' read from git objects; 'worktree' reads from disk. */
@@ -410,6 +418,10 @@ export interface IpcResponses {
   'git:commit-fixup': { hash: string };
   'git:cherry-pick': void;
   'git:revert': void;
+  'git:merge': void;
+  'git:rebase': void;
+  'git:abort': void;
+  'git:in-progress': { kind: 'merge' | 'rebase' | null };
   'git:blob-content': { base64: string | null; sizeBytes: number | null };
   'git:gitignore-templates': {
     templates: Array<{ id: string; name: string; content: string }>;

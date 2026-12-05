@@ -270,6 +270,29 @@ describe('git branch cleanup channels', () => {
   });
 });
 
+describe('git merge/rebase channels', () => {
+  test('declares merge, rebase, abort, and in-progress shapes', () => {
+    const mergeReq = {
+      path: 'D:/repos/demo',
+      branch: 'feature/x',
+    } satisfies IpcChannels['git:merge'];
+    const rebaseReq = {
+      path: 'D:/repos/demo',
+      branch: 'main',
+    } satisfies IpcChannels['git:rebase'];
+    const abortReq = {
+      path: 'D:/repos/demo',
+    } satisfies IpcChannels['git:abort'];
+    const inProgressRes = {
+      kind: 'merge',
+    } satisfies IpcResponses['git:in-progress'];
+    expect(mergeReq.branch).toBe('feature/x');
+    expect(rebaseReq.branch).toBe('main');
+    expect(abortReq.path).toBeTruthy();
+    expect(inProgressRes.kind).toBe('merge');
+  });
+});
+
 describe('github PR lifecycle channels', () => {
   test('declares merge-pr and update-pr request/response shapes', () => {
     const mergeChannel: IpcChannel = 'github:merge-pr';

@@ -420,6 +420,34 @@ pub fn git_revert(state: State<'_, AppState>, path: String, sha: String) -> Resu
     state.git.revert_commit(&dir, &sha)
 }
 
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_merge(state: State<'_, AppState>, path: String, branch: String) -> Result<(), String> {
+    let dir = validate_repo_path(&path)?;
+    state.git.merge_branch(&dir, &branch)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_rebase(state: State<'_, AppState>, path: String, branch: String) -> Result<(), String> {
+    let dir = validate_repo_path(&path)?;
+    state.git.rebase_onto(&dir, &branch)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_abort(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let dir = validate_repo_path(&path)?;
+    state.git.abort_in_progress(&dir)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_in_progress(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    let dir = validate_repo_path(&path)?;
+    let kind = state.git.in_progress_kind(&dir)?;
+    Ok(serde_json::json!({ "kind": kind }))
+}
+
 const MAX_BLOB_BYTES: u64 = 10 * 1024 * 1024;
 
 #[tauri::command(rename_all = "camelCase")]

@@ -2674,6 +2674,75 @@ export const dispatcher = {
     }
   },
 
+  async getGitInProgress(): Promise<'merge' | 'rebase' | null> {
+    const path = getStore().activeRepoPath;
+    if (!path) return null;
+    const result = await ipcInvoke('git:in-progress', { path });
+    return result.kind;
+  },
+
+  async mergeBranch(branch: string) {
+    const path = getStore().activeRepoPath;
+    const name = branch.trim();
+    if (!path || !name) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:merge', { path, branch: name });
+      await dispatcher.refreshStatus();
+      await dispatcher.refreshCommitLog();
+      getStore().showToast(`Merged ${name} into current branch`);
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error
+          ? error.message
+          : 'Merge failed (resolve conflicts or Abort)',
+      );
+      await dispatcher.refreshStatus();
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
+  async rebaseOnto(branch: string) {
+    const path = getStore().activeRepoPath;
+    const name = branch.trim();
+    if (!path || !name) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:rebase', { path, branch: name });
+      await dispatcher.refreshStatus();
+      await dispatcher.refreshCommitLog();
+      getStore().showToast(`Rebased onto ${name}`);
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error
+          ? error.message
+          : 'Rebase failed (resolve conflicts or Abort)',
+      );
+      await dispatcher.refreshStatus();
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
+  async abortGitOperation() {
+    const path = getStore().activeRepoPath;
+    if (!path) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:abort', { path });
+      await dispatcher.refreshStatus();
+      await dispatcher.refreshCommitLog();
+      getStore().showToast('Aborted in-progress git operation');
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Abort failed',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
   async revertCommit(sha: string) {
     const path = getStore().activeRepoPath;
     if (!path) return;
