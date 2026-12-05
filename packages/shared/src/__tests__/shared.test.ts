@@ -270,6 +270,24 @@ describe('git branch cleanup channels', () => {
   });
 });
 
+describe('git compare channel', () => {
+  test('declares compare request and ahead/behind response shapes', () => {
+    const req = {
+      path: 'D:/repos/demo',
+      base: 'main',
+      head: 'feature/x',
+    } satisfies IpcChannels['git:compare'];
+    const res = {
+      patch: 'diff --git a/a b/a\n',
+      isBinary: false,
+      ahead: 2,
+      behind: 1,
+    } satisfies IpcResponses['git:compare'];
+    expect(req.base).toBe('main');
+    expect(res.ahead).toBe(2);
+  });
+});
+
 describe('git blame channel', () => {
   test('declares blame request and line response shapes', () => {
     const req = {

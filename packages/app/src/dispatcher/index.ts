@@ -1111,6 +1111,7 @@ export const dispatcher = {
     getStore().setActiveRepo(path);
     getStore().touchRepo(path);
     getStore().clearBlame();
+    getStore().clearCompare();
     getStore().setCommitLogFile(null);
     getStore().setSelectedCommitSha(null);
     getStore().setCommitDiff(null);
@@ -1944,6 +1945,7 @@ export const dispatcher = {
     if (!path) return;
 
     getStore().clearBlame();
+    getStore().clearCompare();
     getStore().setSelectedFile(file, kind);
     getStore().setDiffLoading(true);
     getStore().setFileDiff(null);
@@ -2563,6 +2565,7 @@ export const dispatcher = {
       return;
     }
     const store = getStore();
+    store.clearCompare();
     store.setBlameFile(relative);
     store.setBlameLines([]);
     store.setSelectedFile(null, null);
@@ -2610,6 +2613,62 @@ export const dispatcher = {
     store.setAppMode('workspace');
     void dispatcher.refreshCommitLog();
     void dispatcher.loadCommitDiff(sha);
+  },
+
+  openCompare(base: string, head: string) {
+    const baseName = base.trim();
+    const headName = head.trim();
+    if (!baseName || !headName) {
+      getStore().setError('Pick two branches to compare');
+      return;
+    }
+    if (baseName === headName) {
+      getStore().setError('Choose two different branches to compare');
+      return;
+    }
+    const store = getStore();
+    store.clearBlame();
+    store.setCompareBase(baseName);
+    store.setCompareHead(headName);
+    store.setCompareDiff(null);
+    store.setCompareAhead(0);
+    store.setCompareBehind(0);
+    store.setSelectedFile(null, null);
+    store.setFileDiff(null);
+    store.setWorkspaceTab('changes');
+    store.setAppMode('workspace');
+    void dispatcher.loadCompare();
+  },
+
+  clearCompare() {
+    getStore().clearCompare();
+  },
+
+  async loadCompare() {
+    const store = getStore();
+    const path = store.activeRepoPath;
+    const base = store.compareBase;
+    const head = store.compareHead;
+    if (!path || !base || !head) return;
+
+    store.setCompareLoading(true);
+    try {
+      const result = await ipcInvoke('git:compare', { path, base, head });
+      if (store.compareBase !== base || store.compareHead !== head) return;
+      store.setCompareDiff({
+        patch: result.patch,
+        isBinary: result.isBinary,
+      });
+      store.setCompareAhead(result.ahead);
+      store.setCompareBehind(result.behind);
+    } catch (error) {
+      store.setError(
+        error instanceof Error ? error.message : 'Failed to compare branches',
+      );
+      store.clearCompare();
+    } finally {
+      store.setCompareLoading(false);
+    }
   },
 
   async loadCommitDiff(sha: string) {

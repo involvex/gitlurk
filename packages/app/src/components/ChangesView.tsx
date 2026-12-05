@@ -6,6 +6,7 @@ import { ipcInvoke } from '../ipc/client';
 import { joinRepoPath } from '../lib/paths';
 import type { DiffKind } from '../stores/git-ops';
 import { BlamePanel } from './BlamePanel';
+import { ComparePanel } from './ComparePanel';
 import { DiffPanel } from './DiffPanel';
 import { ResizeHandle } from './ResizeHandle';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -119,6 +120,8 @@ export function ChangesView() {
   const currentBranch = useAppStore((s) => s.currentBranch);
   const selectedFile = useAppStore((s) => s.selectedFile);
   const blameFile = useAppStore((s) => s.blameFile);
+  const compareBase = useAppStore((s) => s.compareBase);
+  const compareHead = useAppStore((s) => s.compareHead);
   const fileListWidth = useAppStore((s) => s.fileListWidth);
   const pendingDiscard = useAppStore((s) => s.pendingDiscard);
   const commitLog = useAppStore((s) => s.commitLog);
@@ -348,7 +351,13 @@ export function ChangesView() {
           orientation="vertical"
           onDrag={(delta) => dispatcher.resizeFileList(delta)}
         />
-        {blameFile ? <BlamePanel /> : <DiffPanel />}
+        {compareBase && compareHead ? (
+          <ComparePanel />
+        ) : blameFile ? (
+          <BlamePanel />
+        ) : (
+          <DiffPanel />
+        )}
       </div>
 
       <BoundContextMenu

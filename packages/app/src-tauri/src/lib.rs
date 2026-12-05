@@ -473,6 +473,7 @@ pub fn run() {
             commands::git::git_log,
             commands::git::git_show,
             commands::git::git_blame,
+            commands::git::git_compare,
             commands::git::git_tag_list,
             commands::git::git_tag_create,
             commands::git::git_tag_delete,

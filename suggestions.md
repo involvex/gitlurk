@@ -39,7 +39,7 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 | 23  | Submodule status / init / update          | M      | `git:clone {recurseSubmodules}` exists; `exec()` wrappers are cheap                    | Add right-rail/panel UI and status parsing                   |
 | 32  | Worktree list / add / remove              | M      | `exec()` + `addRepo`/`selectRepo` can register worktree paths                          | Path validation and watcher behavior need care               |
 | 43  | Blame view — ✅ DONE                      | M      | `git:blame` porcelain + BlamePanel; Overview/Changes "View blame"; click SHA → History | Working-tree blame; no annotate-on-diff gutter yet           |
-| 46  | Compare branches / refs                   | S–M    | `git:log range` already used for ahead/behind; `DiffView` exists                       | Add `git:compare {a,b}` channel returning diff               |
+| 46  | Compare branches / refs — ✅ DONE         | S–M    | `git:compare` three-dot + ahead/behind; Branch Diff / Compare… → ComparePanel          | Local branches only (no remote refs picker yet)              |
 | 1   | Line-level staging in a hunk — ✅ DONE    | M      | `buildPartialHunkPatch` + DiffPanel checkboxes → `dispatcher.stageHunk`/`unstageHunk`  | Rebuilds sub-patch with adjusted `@@` counts; no Rust change |
 | 24  | Git LFS status / install / track          | M      | Generic `GitService::exec`; UI patterns exist                                          | Depends on external `git-lfs` binary                         |
 | 47  | Reflog undo after amend/revert            | M      | `exec('git reflog')` + confirm dialogs + existing revert/amend flows                   | Destructive action; require explicit confirmation            |
@@ -633,11 +633,13 @@ Detect branches merged into HEAD/upstream; delete stale local branches with conf
 
 > **Have:** `git:branch-cleanup-candidates` (merged into HEAD + upstream `[gone]`) and `git:branch-delete`; Branch panel **Clean up branches…** with confirm; protects current / main / master.
 
-### 46. Compare Branches — ❌ NOT STARTED
+### 46. Compare Branches — ✅ DONE
 
 **Priority: Medium** | **Complexity: Medium**
 
 Pick any two branches and see their diff before merging.
+
+> **Have:** `git:compare` (`base...head` + ahead/behind); Branch panel per-branch **Diff** and **Compare branches…**; Changes **ComparePanel**.
 
 ### 47. Reflog Undo — ❌ NOT STARTED
 

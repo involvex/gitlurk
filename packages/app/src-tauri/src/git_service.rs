@@ -964,6 +964,45 @@ impl GitService {
         Ok(DiffResult { patch, is_binary })
     }
 
+    /// Three-dot compare: `git diff base...head` plus left/right commit counts.
+    pub fn compare_branches(
+        &self,
+        dir: &Path,
+        base: &str,
+        head: &str,
+    ) -> Result<(DiffResult, u32, u32), String> {
+        let base = validate_branch_name(base)?;
+        let head = validate_branch_name(head)?;
+        if base == head {
+            return Err("Choose two different branches to compare".into());
+        }
+
+        let count_output = self.exec(
+            &["rev-list", "--left-right", "--count", &format!("{base}...{head}")],
+            dir,
+        )?;
+        if !count_output.status.success() {
+            return Err(String::from_utf8_lossy(&count_output.stderr)
+                .trim()
+                .to_string());
+        }
+        let (behind, ahead) = parse_left_right_count(
+            String::from_utf8_lossy(&count_output.stdout).trim(),
+        )?;
+
+        let range = format!("{base}...{head}");
+        let diff_output = self.exec(&["diff", &range], dir)?;
+        let exit = diff_output.status.code();
+        if !diff_output.status.success() && exit != Some(1) {
+            return Err(String::from_utf8_lossy(&diff_output.stderr)
+                .trim()
+                .to_string());
+        }
+        let patch = String::from_utf8_lossy(&diff_output.stdout).to_string();
+        let is_binary = patch.contains("Binary files");
+        Ok((DiffResult { patch, is_binary }, ahead, behind))
+    }
+
     /// Line-level blame via `git blame --line-porcelain`.
     pub fn blame_file(
         &self,
@@ -1202,6 +1241,23 @@ fn validate_branch_name(name: &str) -> Result<&str, String> {
     Ok(trimmed)
 }
 
+/// Parse `git rev-list --left-right --count A...B` stdout (`left\tright`).
+fn parse_left_right_count(raw: &str) -> Result<(u32, u32), String> {
+    let trimmed = raw.trim();
+    let (left, right) = trimmed
+        .split_once(|c: char| c == '\t' || c == ' ')
+        .ok_or_else(|| format!("Unexpected rev-list count output: {trimmed}"))?;
+    let behind = left
+        .trim()
+        .parse::<u32>()
+        .map_err(|_| format!("Invalid behind count: {left}"))?;
+    let ahead = right
+        .trim()
+        .parse::<u32>()
+        .map_err(|_| format!("Invalid ahead count: {right}"))?;
+    Ok((behind, ahead))
+}
+
 /// Allow HEAD / common symbolic revs or a hex SHA prefix for blame.
 fn validate_blame_rev(rev: &str) -> Result<(), String> {
     if rev == "HEAD" || rev == "@" {
@@ -1350,8 +1406,9 @@ fn find_bundled_git(extra_paths: &[PathBuf]) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::{
-        is_protected_branch, parse_blame_porcelain, parse_status_branch_header,
-        validate_blame_rev, validate_branch_name, validate_repo_relative_file,
+        is_protected_branch, parse_blame_porcelain, parse_left_right_count,
+        parse_status_branch_header, validate_blame_rev, validate_branch_name,
+        validate_repo_relative_file,
     };
 
     #[test]
@@ -1415,6 +1472,13 @@ mod tests {
         assert!(validate_blame_rev("abcdef12").is_ok());
         assert!(validate_blame_rev("../evil").is_err());
         assert!(validate_blame_rev("main").is_err());
+    }
+
+    #[test]
+    fn parses_left_right_rev_list_counts() {
+        assert_eq!(parse_left_right_count("3\t5").unwrap(), (3, 5));
+        assert_eq!(parse_left_right_count("0 12").unwrap(), (0, 12));
+        assert!(parse_left_right_count("nope").is_err());
     }
 
     #[test]
