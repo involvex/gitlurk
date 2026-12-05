@@ -32,6 +32,8 @@ Right-click a file in Overview or Changes → **View file history** to open Hist
 
 **View blame** (same menus, or the Diff panel button) opens a line-level blame gutter; click a SHA to jump to that commit in History.
 
+Branch panel **Diff** / **Compare branches…** shows a three-dot diff between two locals (ahead/behind counts) before you merge.
+
 Branch panel **Clean up branches…** lists locals merged into HEAD or whose upstream is gone (current / main / master stay protected) and deletes the ones you select.
 
 Installed plugins contribute commands from their manifest: run them from the Plugins panel or the command palette **Plugins** group (example: **Say Hello**).

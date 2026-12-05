@@ -354,6 +354,23 @@ pub fn git_blame(
 }
 
 #[tauri::command(rename_all = "camelCase")]
+pub fn git_compare(
+    state: State<'_, AppState>,
+    path: String,
+    base: String,
+    head: String,
+) -> Result<serde_json::Value, String> {
+    let dir = validate_repo_path(&path)?;
+    let (diff, ahead, behind) = state.git.compare_branches(&dir, &base, &head)?;
+    Ok(serde_json::json!({
+        "patch": diff.patch,
+        "isBinary": diff.is_binary,
+        "ahead": ahead,
+        "behind": behind,
+    }))
+}
+
+#[tauri::command(rename_all = "camelCase")]
 pub fn git_tag_list(state: State<'_, AppState>, path: String) -> Result<serde_json::Value, String> {
     let dir = validate_repo_path(&path)?;
     let entries = state.git.tag_list(&dir)?;

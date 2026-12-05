@@ -116,6 +116,8 @@ export interface IpcChannels {
   'git:show': { path: string; sha: string; file?: string };
   /** Line-level blame for a repo-relative file (`git blame --line-porcelain`). */
   'git:blame': { path: string; file: string; rev?: string };
+  /** Three-dot diff `base...head` plus ahead/behind counts. */
+  'git:compare': { path: string; base: string; head: string };
   'git:tag-list': { path: string };
   'git:tag-create': { path: string; name: string; message?: string };
   'git:tag-delete': { path: string; name: string };
@@ -419,6 +421,14 @@ export interface IpcResponses {
       content: string;
       lineNumber: number;
     }>;
+  };
+  'git:compare': {
+    patch: string;
+    isBinary: boolean;
+    /** Commits reachable from head but not base. */
+    ahead: number;
+    /** Commits reachable from base but not head. */
+    behind: number;
   };
   'git:tag-list': {
     entries: Array<{ name: string; message?: string }>;

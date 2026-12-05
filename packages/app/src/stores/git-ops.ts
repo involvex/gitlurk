@@ -99,6 +99,13 @@ export interface GitOpsSlice {
   blameFile: string | null;
   blameLines: IpcResponses['git:blame']['lines'];
   blameLoading: boolean;
+  /** When set with compareHead, Changes shows the branch compare panel. */
+  compareBase: string | null;
+  compareHead: string | null;
+  compareDiff: FileDiff | null;
+  compareAhead: number;
+  compareBehind: number;
+  compareLoading: boolean;
   // Gitignore Editor
   gitignoreTemplates: GitignoreTemplate[];
   gitignoreTemplatesLoading: boolean;
@@ -145,6 +152,13 @@ export interface GitOpsSlice {
   setBlameLines: (blameLines: IpcResponses['git:blame']['lines']) => void;
   setBlameLoading: (blameLoading: boolean) => void;
   clearBlame: () => void;
+  setCompareBase: (compareBase: string | null) => void;
+  setCompareHead: (compareHead: string | null) => void;
+  setCompareDiff: (compareDiff: FileDiff | null) => void;
+  setCompareAhead: (compareAhead: number) => void;
+  setCompareBehind: (compareBehind: number) => void;
+  setCompareLoading: (compareLoading: boolean) => void;
+  clearCompare: () => void;
   // Gitignore Editor actions
   setGitignoreTemplates: (templates: GitignoreTemplate[]) => void;
   setGitignoreTemplatesLoading: (loading: boolean) => void;
@@ -194,6 +208,12 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
   blameFile: null,
   blameLines: [],
   blameLoading: false,
+  compareBase: null,
+  compareHead: null,
+  compareDiff: null,
+  compareAhead: 0,
+  compareBehind: 0,
+  compareLoading: false,
   // Gitignore Editor
   gitignoreTemplates: [],
   gitignoreTemplatesLoading: false,
@@ -258,6 +278,21 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
   setBlameLoading: (blameLoading) => set({ blameLoading }),
   clearBlame: () =>
     set({ blameFile: null, blameLines: [], blameLoading: false }),
+  setCompareBase: (compareBase) => set({ compareBase }),
+  setCompareHead: (compareHead) => set({ compareHead }),
+  setCompareDiff: (compareDiff) => set({ compareDiff }),
+  setCompareAhead: (compareAhead) => set({ compareAhead }),
+  setCompareBehind: (compareBehind) => set({ compareBehind }),
+  setCompareLoading: (compareLoading) => set({ compareLoading }),
+  clearCompare: () =>
+    set({
+      compareBase: null,
+      compareHead: null,
+      compareDiff: null,
+      compareAhead: 0,
+      compareBehind: 0,
+      compareLoading: false,
+    }),
   // Gitignore Editor actions
   setGitignoreTemplates: (templates) => set({ gitignoreTemplates: templates }),
   setGitignoreTemplatesLoading: (loading) =>

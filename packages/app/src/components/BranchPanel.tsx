@@ -26,6 +26,9 @@ export function BranchPanel() {
   const [pendingCleanupDelete, setPendingCleanupDelete] = useState(false);
   const [pendingOp, setPendingOp] = useState<PendingOp>(null);
   const [inProgress, setInProgress] = useState<'merge' | 'rebase' | null>(null);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [compareBasePick, setCompareBasePick] = useState('');
+  const [compareHeadPick, setCompareHeadPick] = useState('');
 
   const refreshInProgress = useCallback(() => {
     if (!activeRepoPath) {
@@ -154,6 +157,18 @@ export function BranchPanel() {
                   >
                     Rebase
                   </button>
+                  <button
+                    type="button"
+                    title={`Compare ${currentBranch || 'current'}...${branch}`}
+                    disabled={loading || !currentBranch}
+                    onClick={() => {
+                      if (!currentBranch) return;
+                      dispatcher.openCompare(currentBranch, branch);
+                    }}
+                    className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
+                  >
+                    Diff
+                  </button>
                 </div>
               ) : null}
             </div>
@@ -178,6 +193,77 @@ export function BranchPanel() {
           Add
         </button>
       </div>
+      <button
+        type="button"
+        onClick={() => {
+          setCompareOpen(true);
+          setCompareBasePick(currentBranch || branches[0] || '');
+          const other =
+            branches.find((b) => b !== (currentBranch || branches[0])) ?? '';
+          setCompareHeadPick(other);
+        }}
+        disabled={loading || branches.length < 2}
+        className="mb-2 w-full rounded-md border border-border px-2 py-1.5 text-xs hover:bg-surface disabled:opacity-50"
+      >
+        Compare branches…
+      </button>
+      {compareOpen ? (
+        <div className="mb-4 rounded-md border border-border bg-surface p-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-xs font-medium">Compare</p>
+            <button
+              type="button"
+              onClick={() => setCompareOpen(false)}
+              className="text-[10px] text-muted hover:underline"
+            >
+              Close
+            </button>
+          </div>
+          <p className="mb-2 text-[10px] text-muted">
+            Three-dot diff of head since it diverged from base.
+          </p>
+          <label className="mb-1 block text-[10px] text-muted">Base</label>
+          <select
+            value={compareBasePick}
+            onChange={(e) => setCompareBasePick(e.target.value)}
+            className="mb-2 w-full rounded-md border border-border bg-surface-elevated px-2 py-1 text-xs outline-none focus:border-primary"
+          >
+            {branches.map((branch) => (
+              <option key={`base-${branch}`} value={branch}>
+                {branch}
+              </option>
+            ))}
+          </select>
+          <label className="mb-1 block text-[10px] text-muted">Head</label>
+          <select
+            value={compareHeadPick}
+            onChange={(e) => setCompareHeadPick(e.target.value)}
+            className="mb-2 w-full rounded-md border border-border bg-surface-elevated px-2 py-1 text-xs outline-none focus:border-primary"
+          >
+            {branches.map((branch) => (
+              <option key={`head-${branch}`} value={branch}>
+                {branch}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={
+              loading ||
+              !compareBasePick ||
+              !compareHeadPick ||
+              compareBasePick === compareHeadPick
+            }
+            onClick={() => {
+              dispatcher.openCompare(compareBasePick, compareHeadPick);
+              setCompareOpen(false);
+            }}
+            className="w-full rounded-md bg-accent px-2 py-1.5 text-xs text-white disabled:opacity-50"
+          >
+            Show diff
+          </button>
+        </div>
+      ) : null}
       <button
         type="button"
         onClick={openCleanup}
