@@ -371,6 +371,47 @@ pub fn git_compare(
 }
 
 #[tauri::command(rename_all = "camelCase")]
+pub fn git_worktree_list(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    let dir = validate_repo_path(&path)?;
+    let worktrees = state.git.worktree_list(&dir)?;
+    Ok(serde_json::json!({ "worktrees": worktrees }))
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_worktree_add(
+    state: State<'_, AppState>,
+    path: String,
+    worktree_path: String,
+    branch: String,
+    new_branch: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let dir = validate_repo_path(&path)?;
+    let created = state.git.worktree_add(
+        &dir,
+        &worktree_path,
+        &branch,
+        new_branch.as_deref(),
+    )?;
+    Ok(serde_json::json!({ "path": created }))
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_worktree_remove(
+    state: State<'_, AppState>,
+    path: String,
+    worktree_path: String,
+    force: Option<bool>,
+) -> Result<(), String> {
+    let dir = validate_repo_path(&path)?;
+    state
+        .git
+        .worktree_remove(&dir, &worktree_path, force.unwrap_or(false))
+}
+
+#[tauri::command(rename_all = "camelCase")]
 pub fn git_tag_list(state: State<'_, AppState>, path: String) -> Result<serde_json::Value, String> {
     let dir = validate_repo_path(&path)?;
     let entries = state.git.tag_list(&dir)?;
