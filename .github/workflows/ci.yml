@@ -50,10 +50,11 @@ jobs:
   # Unsigned MSIX for Partner Center upload (Store re-signs). Does not replace MSI releases.
   msix-package:
     runs-on: windows-latest
-    timeout-minutes: 150
+    timeout-minutes: 45
     env:
+      CI: true
       CARGO_TARGET_DIR: ${{ github.workspace }}/packages/app/src-tauri/target-msix-ci
-      # Lighter release profile for CI linking (avoids OOM on windows-latest).
+      GITLURK_MSIX_MSI_DIR: ${{ github.workspace }}/packages/app/src-tauri/target-msix-ci/release/bundle/msi
       CARGO_PROFILE_RELEASE_LTO: 'false'
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
       CARGO_BUILD_JOBS: '2'
@@ -91,19 +92,56 @@ jobs:
         shell: pwsh
         run: ./scripts/prepare-tauri-resources.ps1
 
-      - name: Build Store MSI and pack MSIX
+      - name: Build Store MSI (Tauri)
+        shell: pwsh
+        working-directory: packages/app
+        env:
+          GITLURK_STORE_BUILD: '1'
+          VITE_GITLURK_STORE: '1'
+        run: |
+          Write-Host "[msix-ci] $(Get-Date -Format o) CARGO_TARGET_DIR=$env:CARGO_TARGET_DIR"
+          Write-Host "[msix-ci] starting: bunx tauri build --features store (msi only, no updater artifacts)"
+          bunx tauri build --features store --config src-tauri/tauri.store.conf.json --ci --verbose
+          Write-Host "[msix-ci] $(Get-Date -Format o) tauri build finished exit=$LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Restore tauri.conf.json after resource manifest
+        run: git restore packages/app/src-tauri/tauri.conf.json
+
+      - name: Locate Store MSI
         shell: pwsh
         run: |
-          Push-Location packages/app
-          $env:GITLURK_STORE_BUILD = '1'
-          $env:VITE_GITLURK_STORE = '1'
-          bunx tauri build --features store --config src-tauri/tauri.store.conf.json
-          Pop-Location
-          git restore packages/app/src-tauri/tauri.conf.json
-          $msi = Get-ChildItem -Path "$env:CARGO_TARGET_DIR/release/bundle/msi" -Filter '*.msi' |
-            Select-Object -First 1
-          if (-not $msi) { throw 'Store MSI not found after tauri build' }
-          pwsh -File ./scripts/build-msix.ps1 -MsiPath $msi.FullName
+          $dirs = @(
+            $env:GITLURK_MSIX_MSI_DIR,
+            "${{ github.workspace }}/packages/app/src-tauri/target-msix-ci/release/bundle/msi",
+            "${{ github.workspace }}/packages/app/src-tauri/target/release/bundle/msi"
+          ) | Select-Object -Unique
+          Write-Host "[msix-ci] $(Get-Date -Format o) searching MSI in:"
+          $dirs | ForEach-Object { Write-Host "  $_" }
+          $msi = $null
+          foreach ($dir in $dirs) {
+            if (-not (Test-Path $dir)) {
+              Write-Host "  (missing) $dir"
+              continue
+            }
+            Get-ChildItem -Path $dir -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $($_.FullName)" }
+            $msi = Get-ChildItem -Path $dir -Filter '*.msi' -ErrorAction SilentlyContinue |
+              Where-Object { $_.Extension -eq '.msi' } |
+              Sort-Object LastWriteTime -Descending |
+              Select-Object -First 1
+            if ($msi) { break }
+          }
+          if (-not $msi) {
+            throw "Store MSI not found under expected bundle directories"
+          }
+          Write-Host "[msix-ci] $(Get-Date -Format o) MSI=$($msi.FullName)"
+          "MSI_PATH=$($msi.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Pack MSIX (makeappx)
+        shell: pwsh
+        run: |
+          Write-Host "[msix-ci] $(Get-Date -Format o) pack from MSI_PATH=$env:MSI_PATH"
+          pwsh -NoProfile -File ./scripts/build-msix.ps1 -MsiPath $env:MSI_PATH
 
       - name: Upload MSIX artifact
         uses: actions/upload-artifact@v4

@@ -2,7 +2,8 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "GitLurk Desktop",
   "bundle": {
-    "targets": ["msi"]
+    "targets": ["msi"],
+    "createUpdaterArtifacts": false
   },
   "plugins": {
     "updater": {

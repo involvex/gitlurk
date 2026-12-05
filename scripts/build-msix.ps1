@@ -39,18 +39,22 @@ if (-not $OutputDir) {
 Ensure-Dir $OutputDir
 
 function Find-MakeAppx {
-  $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
-  if (-not (Test-Path $kits)) {
+  $binRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+  if (-not (Test-Path $binRoot)) {
     throw 'Windows SDK not found (expected under Program Files (x86)\Windows Kits\10). Use windows-latest in CI.'
   }
-  $exe = Get-ChildItem -Path $kits -Recurse -Filter 'makeappx.exe' -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName -match '\\x64\\' } |
-    Sort-Object FullName -Descending |
+  $verDir = Get-ChildItem -Path $binRoot -Directory -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -match '^\d+\.\d+\.\d+\.\d+$' } |
+    Sort-Object Name -Descending |
     Select-Object -First 1
-  if (-not $exe) {
-    throw 'makeappx.exe not found in Windows SDK'
+  if (-not $verDir) {
+    throw "No Windows SDK version folder under $binRoot"
   }
-  return $exe.FullName
+  $candidate = Join-Path $verDir.FullName 'x64\makeappx.exe'
+  if (-not (Test-Path $candidate)) {
+    throw "makeappx.exe not found at $candidate"
+  }
+  return $candidate
 }
 
 function Get-AppVersionQuad {
@@ -121,6 +125,7 @@ if (-not $publisherDisplay) { $publisherDisplay = '__PARTNER_CENTER_PUBLISHER_DI
 
 $versionQuad = Get-AppVersionQuad
 
+Write-Host "[build-msix] $(Get-Date -Format o) generate-msix-assets"
 & (Join-Path $PSScriptRoot 'generate-msix-assets.ps1')
 
 if (-not $MsiPath) {
@@ -143,10 +148,11 @@ if (-not $MsiPath) {
 if (-not $MsiPath -or -not (Test-Path $MsiPath)) {
   throw "MSI not found. Pass -MsiPath or build Store MSI first."
 }
-Write-Host "Using MSI: $MsiPath"
+Write-Host "[build-msix] $(Get-Date -Format o) Using MSI: $MsiPath"
 
 $extractRoot = Join-Path $env:TEMP "gitlurk-msix-extract-$(New-Guid)"
 try {
+  Write-Host "[build-msix] $(Get-Date -Format o) msiexec administrative extract -> $extractRoot"
   Invoke-MsiAdminExtract -Msi $MsiPath -ExtractRoot $extractRoot
   $payload = Find-InstallPayloadRoot -ExtractRoot $extractRoot
   Write-Host "Payload root: $($payload.Root)"
@@ -175,16 +181,17 @@ try {
   $msixPath = Join-Path $OutputDir $msixName
 
   $makeappx = Find-MakeAppx
-  $packArgs = @('pack', '/o', '/v', '/d', "`"$stageDir`"", '/p', "`"$msixPath`"")
-  Write-Host "$makeappx $($packArgs -join ' ')"
-  & $makeappx @packArgs
+  Write-Host "[build-msix] $(Get-Date -Format o) makeappx pack -> $msixPath"
+  Write-Host "makeappx: $makeappx"
+  & $makeappx pack /o /v /d $stageDir /p $msixPath
   if ($LASTEXITCODE -ne 0) {
     throw "makeappx pack failed with exit code $LASTEXITCODE"
   }
 
   $validateDir = Join-Path $env:TEMP "gitlurk-msix-validate-$(New-Guid)"
   New-Item -ItemType Directory -Path $validateDir -Force | Out-Null
-  & $makeappx unpack /p "`"$msixPath`"" /d "`"$validateDir`"" /o
+  Write-Host "[build-msix] $(Get-Date -Format o) makeappx unpack validation"
+  & $makeappx unpack /p $msixPath /d $validateDir /o
   if ($LASTEXITCODE -ne 0) {
     throw "makeappx unpack validation failed"
   }
