@@ -78,12 +78,42 @@ function Find-Msi([string[]]$Dirs) {
   return $null
 }
 
-function Invoke-MsiAdminExtract([string]$Msi, [string]$ExtractRoot) {
+function Get-SevenZipPath {
+  $candidates = @(
+    "${env:ProgramFiles}\7-Zip\7z.exe",
+    "${env:ProgramFiles(x86)}\7-Zip\7z.exe",
+    (Get-Command 7z.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+  )
+  foreach ($path in $candidates) {
+    if ($path -and (Test-Path $path)) { return $path }
+  }
+  return $null
+}
+
+function Invoke-MsiPayloadExtract([string]$Msi, [string]$ExtractRoot) {
   if (Test-Path $ExtractRoot) {
     Remove-Item -Recurse -Force $ExtractRoot
   }
   New-Item -ItemType Directory -Path $ExtractRoot -Force | Out-Null
-  Write-Host "msiexec /a `"$Msi`" /qn TARGETDIR=`"$ExtractRoot`""
+
+  $sevenZip = Get-SevenZipPath
+  if ($sevenZip) {
+    Write-Host "[build-msix] $(Get-Date -Format o) 7z extract (preferred on CI; avoids hung msiexec /a)"
+    $proc = Start-Process -FilePath $sevenZip -ArgumentList @(
+      'x',
+      $Msi,
+      "-o$ExtractRoot",
+      '-y'
+    ) -Wait -PassThru -NoNewWindow
+    if ($proc.ExitCode -in 0, 1) {
+      return
+    }
+    Write-Warning "7z exited $($proc.ExitCode); falling back to msiexec /a"
+  } else {
+    Write-Host "[build-msix] 7-Zip not found; using msiexec /a"
+  }
+
+  Write-Host "[build-msix] $(Get-Date -Format o) msiexec /a TARGETDIR=$ExtractRoot"
   $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList @(
     '/a',
     $Msi,
@@ -152,8 +182,8 @@ Write-Host "[build-msix] $(Get-Date -Format o) Using MSI: $MsiPath"
 
 $extractRoot = Join-Path $env:TEMP "gitlurk-msix-extract-$(New-Guid)"
 try {
-  Write-Host "[build-msix] $(Get-Date -Format o) msiexec administrative extract -> $extractRoot"
-  Invoke-MsiAdminExtract -Msi $MsiPath -ExtractRoot $extractRoot
+  Write-Host "[build-msix] $(Get-Date -Format o) extract MSI payload -> $extractRoot"
+  Invoke-MsiPayloadExtract -Msi $MsiPath -ExtractRoot $extractRoot
   $payload = Find-InstallPayloadRoot -ExtractRoot $extractRoot
   Write-Host "Payload root: $($payload.Root)"
   Write-Host "Executable: $($payload.Executable)"
