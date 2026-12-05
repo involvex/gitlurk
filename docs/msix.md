@@ -33,11 +33,11 @@ pwsh -File scripts/build-msix.ps1 -MsiPath 'D:\path\GitLurk.Desktop_0.1.11_x64_e
 Do **not** guess these values. In [Partner Center](https://partner.microsoft.com/dashboard)
 open your app → **Product identity** / package overview and copy exactly:
 
-| Environment variable | Manifest / field |
-| -------------------- | ---------------- |
-| `MSIX_IDENTITY_NAME` | `<Identity Name="…">` |
-| `MSIX_PUBLISHER` | `<Identity Publisher="…">` (include `CN=` as shown) |
-| `MSIX_PUBLISHER_DISPLAY_NAME` | `<Properties><PublisherDisplayName>` |
+| Environment variable          | Manifest / field                                    |
+| ----------------------------- | --------------------------------------------------- |
+| `MSIX_IDENTITY_NAME`          | `<Identity Name="…">`                               |
+| `MSIX_PUBLISHER`              | `<Identity Publisher="…">` (include `CN=` as shown) |
+| `MSIX_PUBLISHER_DISPLAY_NAME` | `<Properties><PublisherDisplayName>`                |
 
 Example:
 
