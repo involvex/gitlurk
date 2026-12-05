@@ -4,11 +4,11 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Now
 
-- [ ] Remaining v0.2.1 rows in `suggestions.md` (after Store MSI upload)
+- [ ] #1 Line-level staging inside a hunk — select lines in a hunk and stage only those (`DiffPanel.splitDiffHunks` + `dispatcher.applyPatch`; no new git command)
 
 ## Later
 
-- [ ] Partner Center: submit Store MSI + screenshots + age rating (prep in `docs/ms-store.md`)
+- [ ] Partner Center Store resubmit — **blocked** until Authenticode (SHA256 Trusted Root) exists; do not resubmit unsigned `latest.msi`; do not convert to MSIX (see `docs/ms-store.md`)
 - [ ] Share workflow YAML viewer + CI-failure notifications: free announcement draft in SHARE.md
 - [ ] Share plugin-contributed commands: free announcement draft in SHARE.md
 - [ ] Share branch cleanup: free announcement draft in SHARE.md

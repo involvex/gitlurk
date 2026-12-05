@@ -2,7 +2,48 @@
 
 GitLurk Desktop is listed as an **EXE or MSI app** (not MSIX). Prefer submitting
 the **MSI**. MSIX fights Explorer `reg import` shell verbs and the self-updater
-used by non-Store builds.
+used by non-Store builds. Do **not** convert the product to MSIX for Store
+certification.
+
+## Certification status (blocked)
+
+Partner Center declined a submission under policy **10.2.9 Security - Package
+Submissions**:
+
+| Field | Value |
+| ----- | ----- |
+| Package URL | `https://involvex.github.io/gitlurk/installers/latest.msi` |
+| Code signing type | **Unsigned** |
+| Requirement | Package and PE files must be signed SHA256+ with a cert that chains to the Microsoft Trusted Root Program (or Azure Trusted Signing) |
+
+**Do not resubmit `latest.msi` (or any other package URL) until**
+`signtool verify /pa` on that MSI shows a SHA256 Authenticode signature.
+
+### Updater minisign vs Authenticode
+
+These are different signatures. Do not treat one as the other.
+
+| Signature | Where | What it is for |
+| --------- | ----- | -------------- |
+| Tauri updater **minisign** (`.msi.sig`) | GitHub Releases / `TAURI_SIGNING_PRIVATE_KEY` in **Release Windows** | In-app updater verification. The Store ignores it. |
+| Windows **Authenticode** | `signtool` during `tauri build` | Partner Center 10.2.9 / SmartScreen. Requires a paid OV/EV code-signing cert (or Trusted Signing). |
+
+GitHub Releases can host a signed MSI after Authenticode exists. GitHub does
+not mint that certificate. Self-signed certs fail 10.2.9 the same way unsigned
+does. This repo does **not** wire Azure Trusted Signing or buy a CA cert as
+part of the current backlog.
+
+### Later Authenticode hook (docs only)
+
+When a Trusted Root `.pfx` is available (local machine or CI secret), Tauri can
+sign during build via `bundle.windows` in `tauri.conf.json`, for example:
+
+- `digestAlgorithm`: `sha256`
+- `timestampUrl`: an RFC3161 timestamp server
+- `signCommand`: invoke `signtool sign /fd sha256 /tr <timestamp> /td sha256 …`
+
+Until then: leave `certificateThumbprint` / `signCommand` unset; keep shipping
+unsigned MSIs to GitHub Releases for humans; keep Store resubmit paused.
 
 ## Artifacts
 
@@ -136,7 +177,8 @@ Embedded terminal and command palette
 
 ## Partner Center checklist
 
-- [ ] Product type: **EXE or MSI app** → submit **MSI**
+- [ ] **Authenticode:** MSI verifies with `signtool verify /pa` (SHA256). Do not reuse unsigned `latest.msi`
+- [ ] Product type: **EXE or MSI app** → submit **MSI** (do not switch to MSIX)
 - [ ] Product name is **GitLurk Desktop** (not GitHub)
 - [ ] Package URL does **not** redirect
 - [ ] Architecture **x64** selected
