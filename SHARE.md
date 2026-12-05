@@ -30,6 +30,8 @@ Stage a tweak and create a **fixup!** commit from History (**Fixup**) or Changes
 
 Right-click a file in Overview or Changes → **View file history** to open History filtered to commits that touched that path (clear the filter from the History banner).
 
+**View blame** (same menus, or the Diff panel button) opens a line-level blame gutter; click a SHA to jump to that commit in History.
+
 Branch panel **Clean up branches…** lists locals merged into HEAD or whose upstream is gone (current / main / master stay protected) and deletes the ones you select.
 
 Installed plugins contribute commands from their manifest: run them from the Plugins panel or the command palette **Plugins** group (example: **Say Hello**).

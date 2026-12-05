@@ -145,7 +145,10 @@ export function OverviewView() {
     const isFile = treeMenu?.data?.kind === 'file';
     const items: ContextMenuItem[] = [];
     if (isFile) {
-      items.push({ id: 'history', label: 'View file history' });
+      items.push(
+        { id: 'history', label: 'View file history' },
+        { id: 'blame', label: 'View blame' },
+      );
     }
     items.push(
       { id: 'explorer', label: 'Open in Explorer' },
@@ -361,6 +364,10 @@ export function OverviewView() {
           if (id === 'history') {
             if (entry.kind === 'file') {
               dispatcher.openFileHistory(entry.path);
+            }
+          } else if (id === 'blame') {
+            if (entry.kind === 'file') {
+              dispatcher.openBlame(entry.path);
             }
           } else if (id === 'explorer') {
             void dispatcher.revealInExplorer(absolute);

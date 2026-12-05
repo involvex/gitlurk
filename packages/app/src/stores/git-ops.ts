@@ -95,6 +95,10 @@ export interface GitOpsSlice {
   selectedCommitSha: string | null;
   commitDiff: FileDiff | null;
   commitDiffLoading: boolean;
+  /** Repo-relative path when blame panel is open; null = closed. */
+  blameFile: string | null;
+  blameLines: IpcResponses['git:blame']['lines'];
+  blameLoading: boolean;
   // Gitignore Editor
   gitignoreTemplates: GitignoreTemplate[];
   gitignoreTemplatesLoading: boolean;
@@ -137,6 +141,10 @@ export interface GitOpsSlice {
   setSelectedCommitSha: (sha: string | null) => void;
   setCommitDiff: (diff: FileDiff | null) => void;
   setCommitDiffLoading: (commitDiffLoading: boolean) => void;
+  setBlameFile: (blameFile: string | null) => void;
+  setBlameLines: (blameLines: IpcResponses['git:blame']['lines']) => void;
+  setBlameLoading: (blameLoading: boolean) => void;
+  clearBlame: () => void;
   // Gitignore Editor actions
   setGitignoreTemplates: (templates: GitignoreTemplate[]) => void;
   setGitignoreTemplatesLoading: (loading: boolean) => void;
@@ -183,6 +191,9 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
   selectedCommitSha: null,
   commitDiff: null,
   commitDiffLoading: false,
+  blameFile: null,
+  blameLines: [],
+  blameLoading: false,
   // Gitignore Editor
   gitignoreTemplates: [],
   gitignoreTemplatesLoading: false,
@@ -242,6 +253,11 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
   setSelectedCommitSha: (selectedCommitSha) => set({ selectedCommitSha }),
   setCommitDiff: (commitDiff) => set({ commitDiff }),
   setCommitDiffLoading: (commitDiffLoading) => set({ commitDiffLoading }),
+  setBlameFile: (blameFile) => set({ blameFile }),
+  setBlameLines: (blameLines) => set({ blameLines }),
+  setBlameLoading: (blameLoading) => set({ blameLoading }),
+  clearBlame: () =>
+    set({ blameFile: null, blameLines: [], blameLoading: false }),
   // Gitignore Editor actions
   setGitignoreTemplates: (templates) => set({ gitignoreTemplates: templates }),
   setGitignoreTemplatesLoading: (loading) =>

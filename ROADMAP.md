@@ -4,11 +4,12 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Now
 
-- [ ] Remaining v0.2.1 rows in `suggestions.md` (worktrees, blame, compare branches, …)
+- [ ] Remaining v0.2.1 rows in `suggestions.md` (worktrees, compare branches, …)
 
 ## Later
 
 - [ ] Partner Center Store resubmit — **blocked** until Authenticode (SHA256 Trusted Root) exists; do not resubmit unsigned `latest.msi`; do not convert to MSIX (see `docs/ms-store.md`)
+- [ ] Share blame view: free announcement draft in SHARE.md
 - [ ] Share workflow YAML viewer + CI-failure notifications: free announcement draft in SHARE.md
 - [ ] Share plugin-contributed commands: free announcement draft in SHARE.md
 - [ ] Share branch cleanup: free announcement draft in SHARE.md
@@ -28,6 +29,7 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Done
 
+- [x] #43 Blame view — `git:blame` porcelain + Changes blame panel; Overview/Changes **View blame**; click SHA → History
 - [x] #3 Basic merge / rebase + abort — Branch panel Merge/Rebase + `git:merge`/`git:rebase`/`git:abort`/`git:in-progress` (no 3-way conflict UI)
 - [x] #1 Line-level staging inside a hunk — selectable add/del lines + `buildPartialHunkPatch` → `git:apply-cached`
 - [x] Microsoft Store EXE/MSI prep — privacy policy, Partner Center checklist, `scripts/build-store.ps1` (updater off); Store resubmit blocked until Authenticode
