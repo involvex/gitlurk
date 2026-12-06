@@ -96,27 +96,44 @@ function Invoke-MsiPayloadExtract([string]$Msi, [string]$ExtractRoot) {
   }
   New-Item -ItemType Directory -Path $ExtractRoot -Force | Out-Null
 
+  $msiLocal = Join-Path $env:TEMP 'gitlurk-store-payload.msi'
+  if (Test-Path $msiLocal) {
+    Remove-Item -Force $msiLocal
+  }
+  Copy-Item -LiteralPath $Msi -Destination $msiLocal -Force
+  Write-Host "[build-msix] $(Get-Date -Format o) MSI copy for extract: $msiLocal"
+
   $sevenZip = Get-SevenZipPath
-  if ($sevenZip) {
-    Write-Host "[build-msix] $(Get-Date -Format o) 7z extract (preferred on CI; avoids hung msiexec /a)"
-    $proc = Start-Process -FilePath $sevenZip -ArgumentList @(
-      'x',
-      $Msi,
-      "-o$ExtractRoot",
-      '-y'
-    ) -Wait -PassThru -NoNewWindow
-    if ($proc.ExitCode -in 0, 1) {
-      return
+  if (-not $sevenZip) {
+    if ($env:CI -eq 'true') {
+      throw '7-Zip is required on CI (msiexec /a is not used; it can hang on windows-latest).'
     }
-    Write-Warning "7z exited $($proc.ExitCode); falling back to msiexec /a"
-  } else {
-    Write-Host "[build-msix] 7-Zip not found; using msiexec /a"
+    Write-Host "[build-msix] 7-Zip not found; using msiexec /a (local only)"
+    Write-Host "[build-msix] $(Get-Date -Format o) msiexec /a TARGETDIR=$ExtractRoot"
+    $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList @(
+      '/a',
+      $msiLocal,
+      '/qn',
+      "TARGETDIR=$ExtractRoot"
+    ) -Wait -PassThru
+    if ($proc.ExitCode -ne 0) {
+      throw "msiexec administrative install failed with exit code $($proc.ExitCode)"
+    }
+    return
   }
 
-  Write-Host "[build-msix] $(Get-Date -Format o) msiexec /a TARGETDIR=$ExtractRoot"
+  Write-Host "[build-msix] $(Get-Date -Format o) 7z extract (preferred on CI; avoids hung msiexec /a)"
+  & $sevenZip x $msiLocal "-o$ExtractRoot" -y | Write-Host
+  if ($LASTEXITCODE -in 0, 1) {
+    return
+  }
+  if ($env:CI -eq 'true') {
+    throw "7z extract failed with exit code $LASTEXITCODE on CI; not falling back to msiexec /a."
+  }
+  Write-Warning "7z exited $LASTEXITCODE; falling back to msiexec /a"
   $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList @(
     '/a',
-    $Msi,
+    $msiLocal,
     '/qn',
     "TARGETDIR=$ExtractRoot"
   ) -Wait -PassThru
