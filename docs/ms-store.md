@@ -192,10 +192,10 @@ Embedded terminal and command palette
 
 ## Store vs GitHub channel
 
-| Channel              | Installer                            | Updates                                              |
-| -------------------- | ------------------------------------ | ---------------------------------------------------- |
-| GitHub / install.ps1 | MSI + NSIS from Releases             | `tauri-plugin-updater` → `releases.gitlurk.dev`      |
-| Microsoft Store      | Unsigned MSIX (`build-msix.ps1`)     | Store re-signs and ships updates; updater omitted    |
+| Channel              | Installer                        | Updates                                           |
+| -------------------- | -------------------------------- | ------------------------------------------------- |
+| GitHub / install.ps1 | MSI + NSIS from Releases         | `tauri-plugin-updater` → `releases.gitlurk.dev`   |
+| Microsoft Store      | Unsigned MSIX (`build-msix.ps1`) | Store re-signs and ships updates; updater omitted |
 
 ## Screenshots (suggested)
 
