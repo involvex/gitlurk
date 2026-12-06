@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap rescap">
+  <!--
+    Partner Center values (do not guess — copy from App identity / Package overview):
+      MSIX_IDENTITY_NAME          → Identity Name=
+      MSIX_PUBLISHER              → Identity Publisher= (CN=… from Partner Center)
+      MSIX_PUBLISHER_DISPLAY_NAME → Properties PublisherDisplayName=
+    Set MSIX_* environment variables when running scripts/build-msix.ps1.
+    Identity Name must match [-.A-Za-z0-9]+ (underscores are invalid in Name).
+  -->
+  <Identity
+    Name="__MSIX_IDENTITY_NAME__"
+    Publisher="__MSIX_PUBLISHER__"
+    Version="__MSIX_VERSION__"
+    ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>GitLurk Desktop</DisplayName>
+    <PublisherDisplayName>__MSIX_PUBLISHER_DISPLAY_NAME__</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>Windows-focused Git client with pull requests, CI, and an embedded terminal.</Description>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.22621.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-US" />
+  </Resources>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <Capability Name="internetClient" />
+  </Capabilities>
+  <Applications>
+    <Application
+      Id="GitLurkDesktop"
+      Executable="__MSIX_EXECUTABLE__"
+      EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="GitLurk Desktop"
+        Description="GitLurk Desktop"
+        BackgroundColor="#0B1120"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square310x310Logo="Assets\Square310x310Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="gitlurk">
+            <uap:DisplayName>GitLurk</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>

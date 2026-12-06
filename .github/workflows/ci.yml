@@ -46,3 +46,109 @@ jobs:
 
       - name: Build frontend
         run: bun run --filter @gitlurk/app build
+
+  # Unsigned MSIX for Partner Center upload (Store re-signs). Does not replace MSI releases.
+  msix-package:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CI: true
+      CARGO_TARGET_DIR: ${{ github.workspace }}/packages/app/src-tauri/target-msix-ci
+      GITLURK_MSIX_MSI_DIR: ${{ github.workspace }}/packages/app/src-tauri/target-msix-ci/release/bundle/msi
+      CARGO_PROFILE_RELEASE_LTO: 'false'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: packages/app/src-tauri
+          shared-key: msix-ci
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build workspace packages
+        run: |
+          bun run --filter @gitlurk/shared build
+          bun run --filter @gitlurk/git build
+          bun run --filter @gitlurk/gh build
+          bun run --filter @gitlurk/plugin-sdk build
+          bun run --filter @gitlurk/app typecheck
+          bun run --filter @gitlurk/app build
+
+      - name: Download portable Git
+        shell: pwsh
+        run: ./scripts/download-portable-git.ps1
+
+      - name: Prepare Tauri resource manifest
+        shell: pwsh
+        run: ./scripts/prepare-tauri-resources.ps1
+
+      - name: Build Store MSI (Tauri)
+        shell: pwsh
+        working-directory: packages/app
+        env:
+          GITLURK_STORE_BUILD: '1'
+          VITE_GITLURK_STORE: '1'
+        run: |
+          Write-Host "[msix-ci] $(Get-Date -Format o) CARGO_TARGET_DIR=$env:CARGO_TARGET_DIR"
+          Write-Host "[msix-ci] starting: bunx tauri build --features store (msi only, no updater artifacts)"
+          bunx tauri build --features store --config src-tauri/tauri.store.conf.json --ci --verbose
+          Write-Host "[msix-ci] $(Get-Date -Format o) tauri build finished exit=$LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Restore tauri.conf.json after resource manifest
+        run: git restore packages/app/src-tauri/tauri.conf.json
+
+      - name: Locate Store MSI
+        shell: pwsh
+        run: |
+          $dirs = @(
+            $env:GITLURK_MSIX_MSI_DIR,
+            "${{ github.workspace }}/packages/app/src-tauri/target-msix-ci/release/bundle/msi",
+            "${{ github.workspace }}/packages/app/src-tauri/target/release/bundle/msi"
+          ) | Select-Object -Unique
+          Write-Host "[msix-ci] $(Get-Date -Format o) searching MSI in:"
+          $dirs | ForEach-Object { Write-Host "  $_" }
+          $msi = $null
+          foreach ($dir in $dirs) {
+            if (-not (Test-Path $dir)) {
+              Write-Host "  (missing) $dir"
+              continue
+            }
+            Get-ChildItem -Path $dir -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $($_.FullName)" }
+            $msi = Get-ChildItem -Path $dir -Filter '*.msi' -ErrorAction SilentlyContinue |
+              Where-Object { $_.Extension -eq '.msi' } |
+              Sort-Object LastWriteTime -Descending |
+              Select-Object -First 1
+            if ($msi) { break }
+          }
+          if (-not $msi) {
+            throw "Store MSI not found under expected bundle directories"
+          }
+          Write-Host "[msix-ci] $(Get-Date -Format o) MSI=$($msi.FullName)"
+          Add-Content -Path $env:GITHUB_ENV -Value 'MSI_PATH<<EOF'
+          Add-Content -Path $env:GITHUB_ENV -Value $msi.FullName
+          Add-Content -Path $env:GITHUB_ENV -Value 'EOF'
+
+      - name: Pack MSIX (makeappx)
+        shell: pwsh
+        env:
+          MSI_PATH: ${{ env.MSI_PATH }}
+        run: |
+          Write-Host "[msix-ci] $(Get-Date -Format o) pack MSI_PATH=$env:MSI_PATH"
+          pwsh -NoProfile -File ./scripts/build-msix.ps1 -MsiPath "$env:MSI_PATH"
+
+      - name: Upload MSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-msix
+          path: packages/msix/dist/*.msix

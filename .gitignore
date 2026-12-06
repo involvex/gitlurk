@@ -24,6 +24,8 @@ packages/app/bundle-resources/git/**
 !packages/app/bundle-resources/git/meta/
 !packages/app/bundle-resources/git/meta/**
 .tauri/
+packages/msix/dist/
+packages/msix/Assets/
 
 packages/app/src-tauri/gen/
 .kilo/
