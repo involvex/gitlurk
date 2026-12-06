@@ -48,8 +48,8 @@ $env:MSIX_PUBLISHER_DISPLAY_NAME = 'involvex'
 pwsh -File scripts/build-msix.ps1
 ```
 
-If unset, the template keeps obvious `__PARTNER_CENTER_*__` placeholders—fine for CI smoke
-builds, **not** for certification.
+If unset, the build uses dotted **schema-valid placeholders** (`PartnerCenter.IdentityName.ReplaceMe`)
+so `makeappx` and CI can succeed. **Not** for certification—set real Partner Center values first.
 
 **Version** is read from `packages/app/src-tauri/tauri.conf.json` and written as `x.y.z.0` in the
 manifest (four-part MSIX version).

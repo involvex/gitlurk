@@ -161,14 +161,16 @@ function Find-InstallPayloadRoot([string]$ExtractRoot) {
   }
 }
 
+# Identity Name must match [-.A-Za-z0-9]+ (no underscores). CI uses dotted placeholders;
+# replace with Partner Center values before Store submission (see docs/msix.md).
 $identityName = $env:MSIX_IDENTITY_NAME
-if (-not $identityName) { $identityName = '__PARTNER_CENTER_IDENTITY_NAME__' }
+if (-not $identityName) { $identityName = 'PartnerCenter.IdentityName.ReplaceMe' }
 
 $publisher = $env:MSIX_PUBLISHER
-if (-not $publisher) { $publisher = 'CN=__PARTNER_CENTER_PUBLISHER__' }
+if (-not $publisher) { $publisher = 'CN=PartnerCenter.Publisher.ReplaceMe' }
 
 $publisherDisplay = $env:MSIX_PUBLISHER_DISPLAY_NAME
-if (-not $publisherDisplay) { $publisherDisplay = '__PARTNER_CENTER_PUBLISHER_DISPLAY_NAME__' }
+if (-not $publisherDisplay) { $publisherDisplay = 'Partner Center publisher (replace)' }
 
 $versionQuad = Get-AppVersionQuad
 

@@ -9,7 +9,8 @@
       MSIX_IDENTITY_NAME          → Identity Name=
       MSIX_PUBLISHER              → Identity Publisher= (CN=… from Partner Center)
       MSIX_PUBLISHER_DISPLAY_NAME → Properties PublisherDisplayName=
-    Set via environment variables when running scripts/build-msix.ps1, or edit after generation.
+    Set MSIX_* environment variables when running scripts/build-msix.ps1.
+    Identity Name must match [-.A-Za-z0-9]+ (underscores are invalid in Name).
   -->
   <Identity
     Name="__MSIX_IDENTITY_NAME__"
