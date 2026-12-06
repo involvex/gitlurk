@@ -22,6 +22,10 @@ pwsh -File scripts/build-msix.ps1
 
 Output (default): `packages/msix/dist/*.msix`
 
+The script does not pack the raw MSI streams. 7-Zip on a WiX `.msi` only shows the installer
+database; `build-msix.ps1` expands `app.cab` and renames members with the MSI File and Directory
+tables so `gitlurk-desktop.exe` is the package entry point.
+
 To pack an existing Store MSI:
 
 ```powershell
@@ -39,17 +43,23 @@ open your app → **Product identity** / package overview and copy exactly:
 | `MSIX_PUBLISHER`              | `<Identity Publisher="…">` (include `CN=` as shown) |
 | `MSIX_PUBLISHER_DISPLAY_NAME` | `<Properties><PublisherDisplayName>`                |
 
-Example:
+Put the three keys in the repo-root `.env` (gitignored). `build-msix.ps1` reads only those
+keys, and only when the process environment does not already set them. A `.env` file is not
+loaded automatically by PowerShell; the script does that itself. `$env:MSIX_*` still wins if you
+set it in the session.
 
 ```powershell
-$env:MSIX_IDENTITY_NAME = 'involvex.GitLurkDesktop'
-$env:MSIX_PUBLISHER = 'CN=YOUR_PUBLISHER_ID_FROM_PARTNER_CENTER'
-$env:MSIX_PUBLISHER_DISPLAY_NAME = 'involvex'
+# .env
+# MSIX_IDENTITY_NAME=Einzelunternehmen.GitLurk
+# MSIX_PUBLISHER=CN=YOUR_PUBLISHER_ID_FROM_PARTNER_CENTER
+# MSIX_PUBLISHER_DISPLAY_NAME=involvex
 pwsh -File scripts/build-msix.ps1
 ```
 
-If unset, the build uses dotted **schema-valid placeholders** (`PartnerCenter.IdentityName.ReplaceMe`)
-so `makeappx` and CI can succeed. **Not** for certification—set real Partner Center values first.
+If both are unset, the build uses dotted **schema-valid placeholders**
+(`PartnerCenter.IdentityName.ReplaceMe`) so `makeappx` and CI can succeed. **Not** for
+certification—real Partner Center values are required before upload. The script checks that a
+non-placeholder publisher is `CN=` plus an 8-4-4-4-12 hex GUID before it builds the Store MSI.
 
 **Version** is read from `packages/app/src-tauri/tauri.conf.json` and written as `x.y.z.0` in the
 manifest (four-part MSIX version).
@@ -68,7 +78,7 @@ packaging; replace them before Partner Center upload.
 
 ## Partner Center upload (manual)
 
-1. Build with real `MSIX_*` environment variables set (see above).
+1. Build with real `MSIX_*` values in repo `.env` or the process environment (see above).
 2. Partner Center → your app → **Packages** → create or update submission.
 3. Choose **MSIX** / packaged layout upload (not the external MSI URL flow).
 4. Upload the `.msix` from `packages/msix/dist/`.

@@ -9,7 +9,8 @@
 .PARAMETER OutputDir
   Directory for the generated .msix (default: packages/msix/dist).
 
-  Partner Center placeholders — set before running (see docs/msix.md):
+  Partner Center identity — process environment wins. If a variable is unset,
+  the matching key is read from the repo-root .env (see docs/msix.md):
     MSIX_IDENTITY_NAME
     MSIX_PUBLISHER              (include CN= prefix exactly as Partner Center shows)
     MSIX_PUBLISHER_DISPLAY_NAME
@@ -90,6 +91,146 @@ function Get-SevenZipPath {
   return $null
 }
 
+$script:MsiPropFlags = [System.Reflection.BindingFlags]::GetProperty -bor `
+  [System.Reflection.BindingFlags]::Public -bor `
+  [System.Reflection.BindingFlags]::Instance
+
+function Get-MsiString($Record, [int]$Index) {
+  return [string]$Record.GetType().InvokeMember(
+    'StringData', $script:MsiPropFlags, $null, $Record, @($Index))
+}
+
+function Invoke-MsiRows([object]$Database, [string]$Sql, [string[]]$Names) {
+  $view = $Database.OpenView($Sql)
+  $view.Execute()
+  $rows = New-Object System.Collections.Generic.List[object]
+  while ($rec = $view.Fetch()) {
+    $props = [ordered]@{}
+    for ($i = 0; $i -lt $Names.Count; $i++) {
+      $props[$Names[$i]] = Get-MsiString $rec ($i + 1)
+    }
+    [void]$rows.Add([pscustomobject]$props)
+  }
+  $view.Close()
+  # Keep the array off the pipeline. Returning it makes PowerShell enumerate the
+  # rows, and the caller then binds the wrong object.
+  $script:LastMsiRows = $rows.ToArray()
+}
+
+function Get-WixLongName([string]$Stored) {
+  if ([string]::IsNullOrEmpty($Stored) -or $Stored -eq '.' -or $Stored -eq 'SourceDir') {
+    return $null
+  }
+  $parts = $Stored.Split('|')
+  return $parts[$parts.Length - 1]
+}
+
+# Relative path under INSTALLDIR. $null means the directory is outside the app folder
+# (shortcuts, WiX _up_ escapes).
+function Get-PathRelativeToInstallDir([string]$DirId, [hashtable]$Directories) {
+  $segments = New-Object System.Collections.Generic.List[string]
+  $guard = 0
+  while ($DirId -and $DirId -ne 'INSTALLDIR' -and $DirId -ne 'TARGETDIR' -and $guard -lt 64) {
+    if (-not $Directories.ContainsKey($DirId)) { return $null }
+    $row = $Directories[$DirId]
+    $name = Get-WixLongName $row.DefaultDir
+    if ($name) { $segments.Insert(0, $name) }
+    $DirId = $row.Parent
+    $guard++
+  }
+  if ($DirId -ne 'INSTALLDIR') { return $null }
+  $stack = New-Object System.Collections.Generic.List[string]
+  foreach ($seg in $segments) {
+    if ($seg -eq '_up_' -or $seg -eq '..') {
+      if ($stack.Count -eq 0) { return $null }
+      $stack.RemoveAt($stack.Count - 1)
+    } else {
+      $stack.Add($seg)
+    }
+  }
+  return ($stack -join [IO.Path]::DirectorySeparatorChar)
+}
+
+function Expand-WixAppCabinet([string]$MsiPath, [string]$SevenZip, [string]$DestRoot) {
+  $cabStage = Join-Path $env:TEMP "gitlurk-msix-cab-$(New-Guid)"
+  New-Item -ItemType Directory -Path $cabStage -Force | Out-Null
+  try {
+    Write-Host "[build-msix] $(Get-Date -Format o) expand WiX cabinet via File table"
+    & $SevenZip e $MsiPath "-o$cabStage" '*.cab' -y | Out-Null
+    if ($LASTEXITCODE -notin 0, 1) {
+      throw "7z could not extract cabinets from the MSI (exit $LASTEXITCODE)"
+    }
+    $cabs = @(Get-ChildItem -Path $cabStage -Filter '*.cab' -File)
+    if ($cabs.Count -lt 1) {
+      throw 'MSI has no cabinet, so the app payload cannot be recovered.'
+    }
+    $fileStage = Join-Path $cabStage 'files'
+    New-Item -ItemType Directory -Path $fileStage -Force | Out-Null
+    foreach ($cab in $cabs) {
+      & $SevenZip x $cab.FullName "-o$fileStage" -y | Out-Null
+      if ($LASTEXITCODE -notin 0, 1) {
+        throw "7z cabinet extract failed for $($cab.Name) (exit $LASTEXITCODE)"
+      }
+    }
+
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    $database = $installer.OpenDatabase($MsiPath, 0)
+    $directories = @{}
+    Invoke-MsiRows $database 'SELECT `Directory`, `Directory_Parent`, `DefaultDir` FROM `Directory`' @('Id', 'Parent', 'DefaultDir')
+    $dirRows = $script:LastMsiRows
+    foreach ($row in $dirRows) {
+      $directories[$row.Id] = @{ Parent = $row.Parent; DefaultDir = $row.DefaultDir }
+    }
+    $componentDir = @{}
+    Invoke-MsiRows $database 'SELECT `Component`, `Directory_` FROM `Component`' @('Id', 'Directory')
+    $componentRows = $script:LastMsiRows
+    foreach ($row in $componentRows) {
+      $componentDir[$row.Id] = $row.Directory
+    }
+
+    $copied = 0
+    Invoke-MsiRows $database 'SELECT `File`, `FileName`, `Component_` FROM `File`' @('Id', 'FileName', 'Component')
+    $fileRows = $script:LastMsiRows
+    foreach ($row in $fileRows) {
+      $fileKey = $row.Id
+      $fileName = Get-WixLongName $row.FileName
+      $dirId = $componentDir[$row.Component]
+      if (-not $fileName -or -not $dirId) { continue }
+      $relDir = Get-PathRelativeToInstallDir $dirId $directories
+      if ($null -eq $relDir) { continue }
+      $source = Join-Path $fileStage $fileKey
+      if (-not (Test-Path -LiteralPath $source)) {
+        throw "Cabinet is missing MSI file key '$fileKey' ($fileName)"
+      }
+      $destDir = if ($relDir) { Join-Path $DestRoot $relDir } else { $DestRoot }
+      New-Item -ItemType Directory -Path $destDir -Force | Out-Null
+      Copy-Item -LiteralPath $source -Destination (Join-Path $destDir $fileName) -Force
+      $copied++
+    }
+    if ($copied -lt 1) {
+      throw 'Cabinet expanded, but no files mapped under INSTALLDIR.'
+    }
+    Write-Host "[build-msix] mapped $copied INSTALLDIR files from the MSI cabinet"
+  } finally {
+    if (Test-Path $cabStage) {
+      Remove-Item -Recurse -Force $cabStage -ErrorAction SilentlyContinue
+    }
+  }
+}
+
+function Invoke-MsiAdminInstall([string]$Msi, [string]$ExtractRoot) {
+  Write-Host "[build-msix] $(Get-Date -Format o) msiexec /a TARGETDIR=$ExtractRoot"
+  $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList @(
+    '/a',
+    $Msi,
+    '/qn',
+    "TARGETDIR=$ExtractRoot"
+  ) -Wait -PassThru
+  if ($proc.ExitCode -ne 0) {
+    throw "msiexec administrative install failed with exit code $($proc.ExitCode)"
+  }
+}
+
 function Invoke-MsiPayloadExtract([string]$Msi, [string]$ExtractRoot) {
   if (Test-Path $ExtractRoot) {
     Remove-Item -Recurse -Force $ExtractRoot
@@ -103,57 +244,26 @@ function Invoke-MsiPayloadExtract([string]$Msi, [string]$ExtractRoot) {
   Copy-Item -LiteralPath $Msi -Destination $msiLocal -Force
   Write-Host "[build-msix] $(Get-Date -Format o) MSI copy for extract: $msiLocal"
 
+  # 7-Zip on the .msi itself only exposes the installer database (WiX tables, app.cab).
+  # Map cabinet members through the File table so the MSIX contains gitlurk-desktop.exe.
   $sevenZip = Get-SevenZipPath
-  if (-not $sevenZip) {
-    if ($env:CI -eq 'true') {
-      throw '7-Zip is required on CI (msiexec /a is not used; it can hang on windows-latest).'
-    }
-    Write-Host "[build-msix] 7-Zip not found; using msiexec /a (local only)"
-    Write-Host "[build-msix] $(Get-Date -Format o) msiexec /a TARGETDIR=$ExtractRoot"
-    $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList @(
-      '/a',
-      $msiLocal,
-      '/qn',
-      "TARGETDIR=$ExtractRoot"
-    ) -Wait -PassThru
-    if ($proc.ExitCode -ne 0) {
-      throw "msiexec administrative install failed with exit code $($proc.ExitCode)"
-    }
-    return
-  }
-
-  Write-Host "[build-msix] $(Get-Date -Format o) 7z extract (preferred on CI; avoids hung msiexec /a)"
-  & $sevenZip x $msiLocal "-o$ExtractRoot" -y | Write-Host
-  if ($LASTEXITCODE -in 0, 1) {
+  if ($sevenZip) {
+    Expand-WixAppCabinet -MsiPath $msiLocal -SevenZip $sevenZip -DestRoot $ExtractRoot
     return
   }
   if ($env:CI -eq 'true') {
-    throw "7z extract failed with exit code $LASTEXITCODE on CI; not falling back to msiexec /a."
+    throw '7-Zip is required on CI to expand the Store MSI cabinet.'
   }
-  Write-Warning "7z exited $LASTEXITCODE; falling back to msiexec /a"
-  $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList @(
-    '/a',
-    $msiLocal,
-    '/qn',
-    "TARGETDIR=$ExtractRoot"
-  ) -Wait -PassThru
-  if ($proc.ExitCode -ne 0) {
-    throw "msiexec administrative install failed with exit code $($proc.ExitCode)"
-  }
+  Write-Host '[build-msix] 7-Zip not found; using msiexec /a (local only)'
+  Invoke-MsiAdminInstall -Msi $msiLocal -ExtractRoot $ExtractRoot
 }
 
 function Find-InstallPayloadRoot([string]$ExtractRoot) {
-  $exes = Get-ChildItem -Path $ExtractRoot -Recurse -Filter '*.exe' -ErrorAction SilentlyContinue |
-    Where-Object {
-      $_.Name -notmatch '^(unins|msiexec|git|gh)\.exe$' -and
-      $_.DirectoryName -notmatch '\\git\\|\\gh\\'
-    }
-  $main = $exes | Where-Object { $_.Name -match 'GitLurk|gitlurk-desktop' } | Select-Object -First 1
+  $main = Get-ChildItem -Path $ExtractRoot -Recurse -Filter 'gitlurk-desktop.exe' -ErrorAction SilentlyContinue |
+    Where-Object { $_.DirectoryName -notmatch '\\git\\|\\gh\\' } |
+    Select-Object -First 1
   if (-not $main) {
-    $main = $exes | Select-Object -First 1
-  }
-  if (-not $main) {
-    throw "No application exe found under administrative extract: $ExtractRoot"
+    throw "gitlurk-desktop.exe not found under MSI payload extract: $ExtractRoot"
   }
   return @{
     Root = $main.Directory.FullName
@@ -161,8 +271,39 @@ function Find-InstallPayloadRoot([string]$ExtractRoot) {
   }
 }
 
-# Identity Name must match [-.A-Za-z0-9]+ (no underscores). CI uses dotted placeholders;
-# replace with Partner Center values before Store submission (see docs/msix.md).
+function Import-MsixIdentityFromDotEnv([string]$DotEnvPath) {
+  if (-not (Test-Path -LiteralPath $DotEnvPath)) { return }
+  $allowed = @(
+    'MSIX_IDENTITY_NAME',
+    'MSIX_PUBLISHER',
+    'MSIX_PUBLISHER_DISPLAY_NAME'
+  )
+  foreach ($raw in Get-Content -LiteralPath $DotEnvPath) {
+    $line = $raw.Trim()
+    if ($line.Length -eq 0 -or $line.StartsWith('#')) { continue }
+    $eq = $line.IndexOf('=')
+    if ($eq -lt 1) { continue }
+    $key = $line.Substring(0, $eq).Trim()
+    if ($allowed -notcontains $key) { continue }
+    $existing = [Environment]::GetEnvironmentVariable($key)
+    if (-not [string]::IsNullOrWhiteSpace($existing)) { continue }
+    $val = $line.Substring($eq + 1).Trim()
+    if ($val.Length -ge 2) {
+      $q = $val[0]
+      if (($q -eq '"' -or $q -eq "'") -and $val.EndsWith([string]$q)) {
+        $val = $val.Substring(1, $val.Length - 2)
+      }
+    }
+    if ([string]::IsNullOrWhiteSpace($val)) { continue }
+    Set-Item -Path "Env:$key" -Value $val
+    Write-Host "[build-msix] $key from repo .env (process env was unset)"
+  }
+}
+
+# Identity Name must match [-.A-Za-z0-9]+ (no underscores). CI uses dotted placeholders.
+# Process env wins; otherwise the three MSIX_* keys are taken from repo-root .env.
+Import-MsixIdentityFromDotEnv (Join-Path $Root '.env')
+
 $identityName = $env:MSIX_IDENTITY_NAME
 if (-not $identityName) { $identityName = 'PartnerCenter.IdentityName.ReplaceMe' }
 
@@ -171,6 +312,25 @@ if (-not $publisher) { $publisher = 'CN=PartnerCenter.Publisher.ReplaceMe' }
 
 $publisherDisplay = $env:MSIX_PUBLISHER_DISPLAY_NAME
 if (-not $publisherDisplay) { $publisherDisplay = 'Partner Center publisher (replace)' }
+
+$placeholderName = 'PartnerCenter.IdentityName.ReplaceMe'
+$placeholderPublisher = 'CN=PartnerCenter.Publisher.ReplaceMe'
+if ($identityName -eq $placeholderName -or $publisher -eq $placeholderPublisher) {
+  Write-Warning '[build-msix] Partner Center identity is still a placeholder. Set MSIX_* in the environment or repo .env before uploading.'
+} else {
+  if ($identityName -notmatch '^[-.A-Za-z0-9]+$') {
+    throw "MSIX_IDENTITY_NAME must match [-.A-Za-z0-9]+ (no underscores): $identityName"
+  }
+  if ($publisher -notmatch '^CN=[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$') {
+    throw 'MSIX_PUBLISHER must be CN= plus the Partner Center publisher GUID (8-4-4-4-12 hex).'
+  }
+  if ([string]::IsNullOrWhiteSpace($publisherDisplay)) {
+    throw 'MSIX_PUBLISHER_DISPLAY_NAME is empty.'
+  }
+  Write-Host "[build-msix] Identity Name: $identityName"
+  Write-Host "[build-msix] Publisher: $publisher"
+  Write-Host "[build-msix] PublisherDisplayName: $publisherDisplay"
+}
 
 $versionQuad = Get-AppVersionQuad
 
@@ -247,7 +407,9 @@ try {
   Remove-Item -Recurse -Force $validateDir
 
   Write-Host "Store MSIX (unsigned): $msixPath"
-  Write-Host "Partner Center placeholders still set unless MSIX_* environment variables were provided."
+  if ($identityName -eq $placeholderName -or $publisher -eq $placeholderPublisher) {
+    Write-Warning 'This package still has placeholder identity. Do not upload it.'
+  }
 } finally {
   if (Test-Path $extractRoot) { Remove-Item -Recurse -Force $extractRoot -ErrorAction SilentlyContinue }
 }

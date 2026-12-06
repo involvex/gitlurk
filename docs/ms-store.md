@@ -100,7 +100,7 @@ Use these values; adjust only if your listing identity differs.
 
 | Field                                       | Put this                                                                                                                                                               |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Product name**                            | `GitLurk Desktop` (not “GitHub”)                                                                                                                                       |
+| **Product name**                            | `Git Lurk` (reserved Store name; not “GitHub”)                                                                                                                         |
 | **Description** (full)                      | See “Full description” below                                                                                                                                           |
 | **What’s new in this version**              | User-facing bullets for **this** Store build — not raw `feat(app):` commits. See sample below                                                                          |
 | **Product features**                        | One feature per line (see below)                                                                                                                                       |
@@ -177,9 +177,9 @@ Embedded terminal and command palette
 
 ## Partner Center checklist
 
-- [ ] **Authenticode:** MSI verifies with `signtool verify /pa` (SHA256). Do not reuse unsigned `latest.msi`
-- [ ] Product type: **EXE or MSI app** → submit **MSI** (do not switch to MSIX)
-- [ ] Product name is **GitLurk Desktop** (not GitHub)
+- [ ] Product type: packaged app. Upload the unsigned `.msix` from `scripts/build-msix.ps1` (Store re-signs it). GitHub Releases stay MSI/NSIS.
+- [ ] Product name is **Git Lurk**
+- [ ] Package identity matches Partner Center → Product identity (`MSIX_*` in `.env` or the process environment)
 - [ ] Package URL does **not** redirect
 - [ ] Architecture **x64** selected
 - [ ] Applicable license terms URL = `https://involvex.github.io/gitlurk/LICENSE.txt`
@@ -192,10 +192,10 @@ Embedded terminal and command palette
 
 ## Store vs GitHub channel
 
-| Channel              | Installer                | Updates                                         |
-| -------------------- | ------------------------ | ----------------------------------------------- |
-| GitHub / install.ps1 | MSI + NSIS from Releases | `tauri-plugin-updater` → `releases.gitlurk.dev` |
-| Microsoft Store      | MSI (Store build)        | Store only; updater plugin omitted              |
+| Channel              | Installer                            | Updates                                              |
+| -------------------- | ------------------------------------ | ---------------------------------------------------- |
+| GitHub / install.ps1 | MSI + NSIS from Releases             | `tauri-plugin-updater` → `releases.gitlurk.dev`      |
+| Microsoft Store      | Unsigned MSIX (`build-msix.ps1`)     | Store re-signs and ships updates; updater omitted    |
 
 ## Screenshots (suggested)
 

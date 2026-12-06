@@ -9,7 +9,7 @@
       MSIX_IDENTITY_NAME          → Identity Name=
       MSIX_PUBLISHER              → Identity Publisher= (CN=… from Partner Center)
       MSIX_PUBLISHER_DISPLAY_NAME → Properties PublisherDisplayName=
-    Set MSIX_* environment variables when running scripts/build-msix.ps1.
+    scripts/build-msix.ps1 reads MSIX_* from the process environment, then repo-root .env.
     Identity Name must match [-.A-Za-z0-9]+ (underscores are invalid in Name).
   -->
   <Identity
@@ -18,7 +18,7 @@
     Version="__MSIX_VERSION__"
     ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>GitLurk Desktop</DisplayName>
+    <DisplayName>Git Lurk</DisplayName>
     <PublisherDisplayName>__MSIX_PUBLISHER_DISPLAY_NAME__</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <Description>Windows-focused Git client with pull requests, CI, and an embedded terminal.</Description>
