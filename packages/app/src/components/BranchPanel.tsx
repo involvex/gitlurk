@@ -522,10 +522,7 @@ export function BranchPanel() {
                   key={sm.path}
                   className="rounded-md border border-border/60 px-2 py-1.5"
                 >
-                  <p
-                    className="truncate font-mono text-[10px]"
-                    title={sm.path}
-                  >
+                  <p className="truncate font-mono text-[10px]" title={sm.path}>
                     {sm.path}
                   </p>
                   <div className="mt-1 flex items-center gap-1">
