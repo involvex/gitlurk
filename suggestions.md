@@ -33,19 +33,19 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 
 ### v0.2.1 — Git depth (small, well-understood Rust commands)
 
-| #   | Item                                      | Effort | Anchor (proof it's doable)                                                             | Caveat                                                       |
-| --- | ----------------------------------------- | ------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| 3   | Basic merge / rebase + abort — ✅ DONE    | M      | Branch panel Merge/Rebase + `git:merge`/`rebase`/`abort`/`in-progress`                 | **Skip 3-way conflict viewer** for v0.2.x                    |
-| 23  | Submodule status / init / update          | M      | `git:clone {recurseSubmodules}` exists; `exec()` wrappers are cheap                    | Add right-rail/panel UI and status parsing                   |
-| 32  | Worktree list / add / remove — ✅ DONE    | M      | `git:worktree-*` + Branch panel; Open registers via `addRepo`/`selectRepo`             | Absolute paths only; no prune UI                             |
-| 43  | Blame view — ✅ DONE                      | M      | `git:blame` porcelain + BlamePanel; Overview/Changes "View blame"; click SHA → History | Working-tree blame; no annotate-on-diff gutter yet           |
-| 46  | Compare branches / refs — ✅ DONE         | S–M    | `git:compare` three-dot + ahead/behind; Branch Diff / Compare… → ComparePanel          | Local branches only (no remote refs picker yet)              |
-| 1   | Line-level staging in a hunk — ✅ DONE    | M      | `buildPartialHunkPatch` + DiffPanel checkboxes → `dispatcher.stageHunk`/`unstageHunk`  | Rebuilds sub-patch with adjusted `@@` counts; no Rust change |
-| 24  | Git LFS status / install / track          | M      | Generic `GitService::exec`; UI patterns exist                                          | Depends on external `git-lfs` binary                         |
-| 47  | Reflog undo after amend/revert            | M      | `exec('git reflog')` + confirm dialogs + existing revert/amend flows                   | Destructive action; require explicit confirmation            |
-| —   | Branch rename + remote management _(new)_ | S–M    | `git_service.rs` has branch/remote basics; `exec()` available                          | Add list/remove/set-url/rename commands and UI               |
-| 21  | AI Git help dialog                        | S      | `ai.rs` chat-completions + keyring + model plumbing                                    | No diff context required; simple prompt dialog               |
-| 20  | AI PR description generation              | S–M    | Reuse `build_diff_summary` and existing AI command patterns                            | Add new `ai:generate-pr-description` channel/command         |
+| #   | Item                                       | Effort | Anchor (proof it's doable)                                                             | Caveat                                                       |
+| --- | ------------------------------------------ | ------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 3   | Basic merge / rebase + abort — ✅ DONE     | M      | Branch panel Merge/Rebase + `git:merge`/`rebase`/`abort`/`in-progress`                 | **Skip 3-way conflict viewer** for v0.2.x                    |
+| 23  | Submodule status / init / update — ✅ DONE | M      | `git:submodule-status`/`init`/`update` + Branch panel Init/Update                      | Parse `git submodule status`; no recursive tree browser      |
+| 32  | Worktree list / add / remove — ✅ DONE     | M      | `git:worktree-*` + Branch panel; Open registers via `addRepo`/`selectRepo`             | Absolute paths only; no prune UI                             |
+| 43  | Blame view — ✅ DONE                       | M      | `git:blame` porcelain + BlamePanel; Overview/Changes "View blame"; click SHA → History | Working-tree blame; no annotate-on-diff gutter yet           |
+| 46  | Compare branches / refs — ✅ DONE          | S–M    | `git:compare` three-dot + ahead/behind; Branch Diff / Compare… → ComparePanel          | Local branches only (no remote refs picker yet)              |
+| 1   | Line-level staging in a hunk — ✅ DONE     | M      | `buildPartialHunkPatch` + DiffPanel checkboxes → `dispatcher.stageHunk`/`unstageHunk`  | Rebuilds sub-patch with adjusted `@@` counts; no Rust change |
+| 24  | Git LFS status / install / track           | M      | Generic `GitService::exec`; UI patterns exist                                          | Depends on external `git-lfs` binary                         |
+| 47  | Reflog undo after amend/revert             | M      | `exec('git reflog')` + confirm dialogs + existing revert/amend flows                   | Destructive action; require explicit confirmation            |
+| —   | Branch rename + remote management _(new)_  | S–M    | `git_service.rs` has branch/remote basics; `exec()` available                          | Add list/remove/set-url/rename commands and UI               |
+| 21  | AI Git help dialog                         | S      | `ai.rs` chat-completions + keyring + model plumbing                                    | No diff context required; simple prompt dialog               |
+| 20  | AI PR description generation               | S–M    | Reuse `build_diff_summary` and existing AI command patterns                            | Add new `ai:generate-pr-description` channel/command         |
 
 ### v0.2.2 — GitHub & platform depth
 
@@ -364,7 +364,7 @@ Visual management of git hooks:
 - Create/edit hook scripts
 - Show hook execution logs
 
-### 23. Submodule Management — 🟡 PARTIAL
+### 23. Submodule Management — ✅ DONE
 
 **Priority: Medium** | **Complexity: Medium**
 
@@ -374,7 +374,7 @@ Submodule operations in the UI:
 - View submodule status
 - Clone with submodules
 
-> **Have:** clone-time `--recurse-submodules` flag only.
+> **Have:** clone-time `--recurse-submodules`; Branch panel status list + Init/Update (all or per path) via `git:submodule-status`/`init`/`update`.
 
 ### 24. Git LFS Support — ❌ NOT STARTED
 
@@ -768,13 +768,13 @@ _No known bugs currently tracked._
 | GitHub Integration          | 5      | 1      | 3       | 1           |
 | UI/UX Improvements          | 6      | 3      | 1       | 2           |
 | AI Features                 | 3      | 0      | 1       | 2           |
-| Developer Experience        | 4      | 0      | 1       | 3           |
+| Developer Experience        | 4      | 1      | 0       | 3           |
 | Performance & Reliability   | 3      | 2      | 0       | 1           |
 | Security & Privacy          | 2      | 0      | 1       | 1           |
 | Integration & Extensibility | 4      | 0      | 1       | 3           |
 | Polish & Quality of Life    | 6      | 4      | 1       | 1           |
 | Recently Added              | 17     | 7      | 4       | 6           |
-| **Total**                   | **57** | **22** | **14**  | **21**      |
+| **Total**                   | **57** | **23** | **13**  | **21**      |
 
 ---
 

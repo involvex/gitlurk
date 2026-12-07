@@ -4,6 +4,8 @@ All notable changes to GitLurk Desktop.
 
 ## [Unreleased]
 
+- feat(git): list, init, and update submodules from Branch panel
+- feat(ci): unsigned MSIX packaging for Microsoft Store upload
 - feat(git): list, add, and remove worktrees from Branch panel ([0f8db40](https://github.com/involvex/gitlurk/commit/0f8db40))
 - feat(git): compare two branches with three-dot diff ([43dbcc1](https://github.com/involvex/gitlurk/commit/43dbcc1))
 - feat(git): add blame view with porcelain IPC and History jump ([86dbf37](https://github.com/involvex/gitlurk/commit/86dbf37))

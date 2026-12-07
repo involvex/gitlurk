@@ -2949,6 +2949,64 @@ export const dispatcher = {
     }
   },
 
+  async listSubmodules() {
+    const path = getStore().activeRepoPath;
+    if (!path) {
+      return [] as Array<{
+        path: string;
+        sha: string;
+        state: 'ok' | 'uninitialized' | 'modified' | 'conflict';
+        describe: string | null;
+      }>;
+    }
+    const result = await ipcInvoke('git:submodule-status', { path });
+    return result.submodules;
+  },
+
+  async initSubmodules(submodulePath?: string) {
+    const path = getStore().activeRepoPath;
+    const target = submodulePath?.trim() || undefined;
+    if (!path) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:submodule-init', {
+        path,
+        submodulePath: target,
+      });
+      getStore().showToast(
+        target ? `Initialized submodule ${target}` : 'Initialized submodules',
+      );
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Failed to init submodules',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
+  async updateSubmodules(submodulePath?: string) {
+    const path = getStore().activeRepoPath;
+    const target = submodulePath?.trim() || undefined;
+    if (!path) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:submodule-update', {
+        path,
+        submodulePath: target,
+      });
+      getStore().showToast(
+        target ? `Updated submodule ${target}` : 'Updated submodules',
+      );
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Failed to update submodules',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
   async revertCommit(sha: string) {
     const path = getStore().activeRepoPath;
     if (!path) return;
