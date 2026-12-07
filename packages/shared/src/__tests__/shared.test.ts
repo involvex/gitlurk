@@ -306,6 +306,41 @@ describe('git worktree channels', () => {
   });
 });
 
+describe('git submodule channels', () => {
+  test('declares submodule status/init/update shapes', () => {
+    const statusReq = {
+      path: 'D:/repos/demo',
+    } satisfies IpcChannels['git:submodule-status'];
+    const statusRes = {
+      submodules: [
+        {
+          path: 'vendor/lib',
+          sha: 'abcdef0123456789abcdef0123456789abcdef01',
+          state: 'uninitialized',
+          describe: null,
+        },
+        {
+          path: 'vendor/ok',
+          sha: '1234567890abcdef1234567890abcdef12345678',
+          state: 'ok',
+          describe: 'v1.0.0',
+        },
+      ],
+    } satisfies IpcResponses['git:submodule-status'];
+    const initReq = {
+      path: 'D:/repos/demo',
+      submodulePath: 'vendor/lib',
+    } satisfies IpcChannels['git:submodule-init'];
+    const updateReq = {
+      path: 'D:/repos/demo',
+    } satisfies IpcChannels['git:submodule-update'];
+    expect(statusReq.path).toBeTruthy();
+    expect(statusRes.submodules[0]?.state).toBe('uninitialized');
+    expect(initReq.submodulePath).toBe('vendor/lib');
+    expect(updateReq.path).toBeTruthy();
+  });
+});
+
 describe('git compare channel', () => {
   test('declares compare request and ahead/behind response shapes', () => {
     const req = {

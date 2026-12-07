@@ -71,6 +71,17 @@ pub struct WorktreeEntry {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubmoduleEntry {
+    pub path: String,
+    pub sha: String,
+    /// `ok` | `uninitialized` | `modified` | `conflict`
+    pub state: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub describe: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct GitStatusResult {
     pub staged: Vec<String>,
     pub unstaged: Vec<String>,
@@ -1079,6 +1090,58 @@ impl GitService {
         Ok(())
     }
 
+    pub fn submodule_status(&self, dir: &Path) -> Result<Vec<SubmoduleEntry>, String> {
+        let output = self.exec(&["submodule", "status"], dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(parse_submodule_status(
+            &String::from_utf8_lossy(&output.stdout),
+        ))
+    }
+
+    pub fn submodule_init(
+        &self,
+        dir: &Path,
+        submodule_path: Option<&str>,
+    ) -> Result<(), String> {
+        let mut args = vec![
+            "submodule".to_string(),
+            "update".to_string(),
+            "--init".to_string(),
+        ];
+        if let Some(path) = submodule_path {
+            let validated = validate_repo_relative_file(path)?;
+            args.push("--".to_string());
+            args.push(validated.to_string());
+        }
+        let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+        let output = self.exec(&arg_refs, dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(())
+    }
+
+    pub fn submodule_update(
+        &self,
+        dir: &Path,
+        submodule_path: Option<&str>,
+    ) -> Result<(), String> {
+        let mut args = vec!["submodule".to_string(), "update".to_string()];
+        if let Some(path) = submodule_path {
+            let validated = validate_repo_relative_file(path)?;
+            args.push("--".to_string());
+            args.push(validated.to_string());
+        }
+        let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+        let output = self.exec(&arg_refs, dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(())
+    }
+
     /// Line-level blame via `git blame --line-porcelain`.
     pub fn blame_file(
         &self,
@@ -1358,6 +1421,56 @@ fn validate_worktree_path(input: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// Parse `git submodule status` lines (`[ -+U]<sha> <path> [(describe)]`).
+fn parse_submodule_status(stdout: &str) -> Vec<SubmoduleEntry> {
+    let mut entries = Vec::new();
+    for line in stdout.lines() {
+        if line.is_empty() {
+            continue;
+        }
+        let mut chars = line.chars();
+        let prefix = chars.next();
+        let state = match prefix {
+            Some(' ') => "ok",
+            Some('-') => "uninitialized",
+            Some('+') => "modified",
+            Some('U') => "conflict",
+            _ => continue,
+        };
+        let rest: String = chars.collect();
+        let rest = rest.trim_start();
+        let (sha, after_sha) = match rest.split_once(char::is_whitespace) {
+            Some(parts) => parts,
+            None => continue,
+        };
+        if sha.is_empty() {
+            continue;
+        }
+        let after_sha = after_sha.trim_start();
+        let (path, describe) = if let Some(open) = after_sha.rfind(" (") {
+            if after_sha.ends_with(')') {
+                let path = after_sha[..open].trim_end();
+                let describe = &after_sha[open + 2..after_sha.len() - 1];
+                (path, Some(describe.to_string()))
+            } else {
+                (after_sha, None)
+            }
+        } else {
+            (after_sha, None)
+        };
+        if path.is_empty() {
+            continue;
+        }
+        entries.push(SubmoduleEntry {
+            path: path.to_string(),
+            sha: sha.to_string(),
+            state: state.to_string(),
+            describe,
+        });
+    }
+    entries
+}
+
 fn parse_worktree_porcelain(stdout: &str) -> Vec<WorktreeEntry> {
     let mut entries = Vec::new();
     let mut current: Option<WorktreeEntry> = None;
@@ -1577,8 +1690,9 @@ fn find_bundled_git(extra_paths: &[PathBuf]) -> Option<PathBuf> {
 mod tests {
     use super::{
         is_protected_branch, parse_blame_porcelain, parse_left_right_count,
-        parse_status_branch_header, parse_worktree_porcelain, validate_blame_rev,
-        validate_branch_name, validate_repo_relative_file, validate_worktree_path,
+        parse_status_branch_header, parse_submodule_status, parse_worktree_porcelain,
+        validate_blame_rev, validate_branch_name, validate_repo_relative_file,
+        validate_worktree_path,
     };
 
     #[test]
@@ -1734,5 +1848,31 @@ filename src/demo.ts
         assert_eq!(lines[2].author, "Bob");
         assert_eq!(lines[2].content, "const c = 3;");
         assert_eq!(lines[2].line_number, 3);
+    }
+
+    #[test]
+    fn parses_submodule_status_lines() {
+        let sample = "\
+ abcdef0123456789abcdef0123456789abcdef01 vendor/ok (v1.0.0-1-gabcdef)
+-1111111111111111111111111111111111111111 vendor/missing
++2222222222222222222222222222222222222222 libs/changed (heads/main)
+U3333333333333333333333333333333333333333 libs/conflict
+";
+        let entries = parse_submodule_status(sample);
+        assert_eq!(entries.len(), 4);
+        assert_eq!(entries[0].path, "vendor/ok");
+        assert_eq!(entries[0].state, "ok");
+        assert_eq!(
+            entries[0].sha,
+            "abcdef0123456789abcdef0123456789abcdef01"
+        );
+        assert_eq!(entries[0].describe.as_deref(), Some("v1.0.0-1-gabcdef"));
+        assert_eq!(entries[1].path, "vendor/missing");
+        assert_eq!(entries[1].state, "uninitialized");
+        assert!(entries[1].describe.is_none());
+        assert_eq!(entries[2].state, "modified");
+        assert_eq!(entries[2].describe.as_deref(), Some("heads/main"));
+        assert_eq!(entries[3].state, "conflict");
+        assert_eq!(entries[3].sha, "3333333333333333333333333333333333333333");
     }
 }

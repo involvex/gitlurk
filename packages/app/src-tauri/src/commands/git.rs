@@ -412,6 +412,40 @@ pub fn git_worktree_remove(
 }
 
 #[tauri::command(rename_all = "camelCase")]
+pub fn git_submodule_status(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    let dir = validate_repo_path(&path)?;
+    let submodules = state.git.submodule_status(&dir)?;
+    Ok(serde_json::json!({ "submodules": submodules }))
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_submodule_init(
+    state: State<'_, AppState>,
+    path: String,
+    submodule_path: Option<String>,
+) -> Result<(), String> {
+    let dir = validate_repo_path(&path)?;
+    state
+        .git
+        .submodule_init(&dir, submodule_path.as_deref())
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_submodule_update(
+    state: State<'_, AppState>,
+    path: String,
+    submodule_path: Option<String>,
+) -> Result<(), String> {
+    let dir = validate_repo_path(&path)?;
+    state
+        .git
+        .submodule_update(&dir, submodule_path.as_deref())
+}
+
+#[tauri::command(rename_all = "camelCase")]
 pub fn git_tag_list(state: State<'_, AppState>, path: String) -> Result<serde_json::Value, String> {
     let dir = validate_repo_path(&path)?;
     let entries = state.git.tag_list(&dir)?;

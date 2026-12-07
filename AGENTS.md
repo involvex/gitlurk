@@ -328,6 +328,7 @@ See [ROADMAP.md](ROADMAP.md) (`## Now` is the next shippable item). Feature back
 - Blame: `git:blame` (`--line-porcelain`); Changes BlamePanel; click SHA → History via `openBlameCommit`.
 - Compare branches: `git:compare` (`base...head` + ahead/behind); Branch Diff / Compare… → Changes ComparePanel.
 - Worktrees: `git:worktree-list`/`add`/`remove`; Branch panel Open registers via `addRepo`; cannot remove the active repo path.
+- Submodules: `git:submodule-status`/`init`/`update` (status prefix parse; Init = `update --init`); Branch panel list + Init/Update all or per path.
 - Branch cleanup: `git:branch-cleanup-candidates` (merged + upstream-gone) and `git:branch-delete`; never deletes current/main/master.
 - Plugin `contributes.commands` are listed by `plugins:list-installed` and invoked only if declared; host sends one JSON line on stdin to `bun` + plugin `main`.
 - Diff/merge presets live in `@gitlurk/shared` (`diffMergePresets`); Apply writes global git config. GPG signing toggles use `dev:git-config-get/set` only (no keyring IPC yet).

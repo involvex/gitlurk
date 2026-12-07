@@ -36,7 +36,7 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 | #   | Item                                      | Effort | Anchor (proof it's doable)                                                             | Caveat                                                       |
 | --- | ----------------------------------------- | ------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | 3   | Basic merge / rebase + abort — ✅ DONE    | M      | Branch panel Merge/Rebase + `git:merge`/`rebase`/`abort`/`in-progress`                 | **Skip 3-way conflict viewer** for v0.2.x                    |
-| 23  | Submodule status / init / update          | M      | `git:clone {recurseSubmodules}` exists; `exec()` wrappers are cheap                    | Add right-rail/panel UI and status parsing                   |
+| 23  | Submodule status / init / update — ✅ DONE | M      | `git:submodule-status`/`init`/`update` + Branch panel Init/Update                      | Parse `git submodule status`; no recursive tree browser      |
 | 32  | Worktree list / add / remove — ✅ DONE    | M      | `git:worktree-*` + Branch panel; Open registers via `addRepo`/`selectRepo`             | Absolute paths only; no prune UI                             |
 | 43  | Blame view — ✅ DONE                      | M      | `git:blame` porcelain + BlamePanel; Overview/Changes "View blame"; click SHA → History | Working-tree blame; no annotate-on-diff gutter yet           |
 | 46  | Compare branches / refs — ✅ DONE         | S–M    | `git:compare` three-dot + ahead/behind; Branch Diff / Compare… → ComparePanel          | Local branches only (no remote refs picker yet)              |
@@ -364,7 +364,7 @@ Visual management of git hooks:
 - Create/edit hook scripts
 - Show hook execution logs
 
-### 23. Submodule Management — 🟡 PARTIAL
+### 23. Submodule Management — ✅ DONE
 
 **Priority: Medium** | **Complexity: Medium**
 
@@ -374,7 +374,7 @@ Submodule operations in the UI:
 - View submodule status
 - Clone with submodules
 
-> **Have:** clone-time `--recurse-submodules` flag only.
+> **Have:** clone-time `--recurse-submodules`; Branch panel status list + Init/Update (all or per path) via `git:submodule-status`/`init`/`update`.
 
 ### 24. Git LFS Support — ❌ NOT STARTED
 
@@ -768,13 +768,13 @@ _No known bugs currently tracked._
 | GitHub Integration          | 5      | 1      | 3       | 1           |
 | UI/UX Improvements          | 6      | 3      | 1       | 2           |
 | AI Features                 | 3      | 0      | 1       | 2           |
-| Developer Experience        | 4      | 0      | 1       | 3           |
+| Developer Experience        | 4      | 1      | 0       | 3           |
 | Performance & Reliability   | 3      | 2      | 0       | 1           |
 | Security & Privacy          | 2      | 0      | 1       | 1           |
 | Integration & Extensibility | 4      | 0      | 1       | 3           |
 | Polish & Quality of Life    | 6      | 4      | 1       | 1           |
 | Recently Added              | 17     | 7      | 4       | 6           |
-| **Total**                   | **57** | **22** | **14**  | **21**      |
+| **Total**                   | **57** | **23** | **13**  | **21**      |
 
 ---
 

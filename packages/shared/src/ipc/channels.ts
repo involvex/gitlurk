@@ -135,6 +135,12 @@ export interface IpcChannels {
     worktreePath: string;
     force?: boolean;
   };
+  /** List submodule status (`git submodule status`). */
+  'git:submodule-status': { path: string };
+  /** Initialize submodules (`git submodule update --init`). */
+  'git:submodule-init': { path: string; submodulePath?: string };
+  /** Update checked-out submodules (`git submodule update`). */
+  'git:submodule-update': { path: string; submodulePath?: string };
   'git:tag-list': { path: string };
   'git:tag-create': { path: string; name: string; message?: string };
   'git:tag-delete': { path: string; name: string };
@@ -460,6 +466,17 @@ export interface IpcResponses {
   };
   'git:worktree-add': { path: string };
   'git:worktree-remove': void;
+  'git:submodule-status': {
+    submodules: Array<{
+      path: string;
+      sha: string;
+      /** Status prefix from `git submodule status`. */
+      state: 'ok' | 'uninitialized' | 'modified' | 'conflict';
+      describe: string | null;
+    }>;
+  };
+  'git:submodule-init': void;
+  'git:submodule-update': void;
   'git:tag-list': {
     entries: Array<{ name: string; message?: string }>;
   };

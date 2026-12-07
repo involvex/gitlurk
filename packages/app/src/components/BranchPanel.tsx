@@ -17,6 +17,13 @@ type WorktreeRow = {
   prunable: boolean;
 };
 
+type SubmoduleRow = {
+  path: string;
+  sha: string;
+  state: 'ok' | 'uninitialized' | 'modified' | 'conflict';
+  describe: string | null;
+};
+
 export function BranchPanel() {
   const branches = useAppStore((s) => s.branches);
   const currentBranch = useAppStore((s) => s.currentBranch);
@@ -49,6 +56,8 @@ export function BranchPanel() {
   const [pendingRemoveWorktree, setPendingRemoveWorktree] = useState<
     string | null
   >(null);
+  const [submodules, setSubmodules] = useState<SubmoduleRow[]>([]);
+  const [submodulesLoading, setSubmodulesLoading] = useState(false);
 
   const refreshInProgress = useCallback(() => {
     if (!activeRepoPath) {
@@ -80,6 +89,27 @@ export function BranchPanel() {
       .finally(() => setWorktreesLoading(false));
   }, [activeRepoPath]);
 
+  const refreshSubmodules = useCallback(() => {
+    if (!activeRepoPath) {
+      setSubmodules([]);
+      return;
+    }
+    setSubmodulesLoading(true);
+    void dispatcher
+      .listSubmodules()
+      .then(setSubmodules)
+      .catch((error) => {
+        useAppStore
+          .getState()
+          .setError(
+            error instanceof Error
+              ? error.message
+              : 'Failed to list submodules',
+          );
+      })
+      .finally(() => setSubmodulesLoading(false));
+  }, [activeRepoPath]);
+
   useEffect(() => {
     refreshInProgress();
   }, [refreshInProgress, loading]);
@@ -87,6 +117,10 @@ export function BranchPanel() {
   useEffect(() => {
     refreshWorktrees();
   }, [refreshWorktrees, loading]);
+
+  useEffect(() => {
+    refreshSubmodules();
+  }, [refreshSubmodules, loading]);
 
   const cleanupList = useMemo(() => {
     const seen = new Set<string>();
@@ -460,6 +494,104 @@ export function BranchPanel() {
             className="w-full rounded-md bg-accent px-2 py-1.5 text-xs text-white disabled:opacity-50"
           >
             Create worktree
+          </button>
+        </div>
+      ) : (
+        <div className="mb-4" />
+      )}
+
+      <h3 className="mb-3 text-sm font-semibold">Submodules</h3>
+      {submodulesLoading ? (
+        <p className="mb-2 text-[10px] text-muted">Loading submodules…</p>
+      ) : (
+        <ul className="mb-3 max-h-40 space-y-1 overflow-y-auto">
+          {submodules.length === 0 ? (
+            <li className="text-[10px] text-muted">No submodules listed.</li>
+          ) : (
+            submodules.map((sm) => {
+              const stateLabel =
+                sm.state === 'ok'
+                  ? 'ok'
+                  : sm.state === 'uninitialized'
+                    ? 'not initialized'
+                    : sm.state === 'modified'
+                      ? 'modified'
+                      : 'conflict';
+              return (
+                <li
+                  key={sm.path}
+                  className="rounded-md border border-border/60 px-2 py-1.5"
+                >
+                  <p
+                    className="truncate font-mono text-[10px]"
+                    title={sm.path}
+                  >
+                    {sm.path}
+                  </p>
+                  <div className="mt-1 flex items-center gap-1">
+                    <span className="min-w-0 flex-1 truncate text-[10px] text-muted">
+                      {stateLabel}
+                      {' · '}
+                      {sm.sha.slice(0, 7)}
+                      {sm.describe ? ` · ${sm.describe}` : ''}
+                    </span>
+                    {sm.state === 'uninitialized' ? (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => {
+                          void dispatcher
+                            .initSubmodules(sm.path)
+                            .then(() => refreshSubmodules());
+                        }}
+                        className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
+                      >
+                        Init
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={loading || sm.state === 'conflict'}
+                        onClick={() => {
+                          void dispatcher
+                            .updateSubmodules(sm.path)
+                            .then(() => refreshSubmodules());
+                        }}
+                        className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
+                      >
+                        Update
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })
+          )}
+        </ul>
+      )}
+      {submodules.length > 0 ? (
+        <div className="mb-4 flex gap-2">
+          <button
+            type="button"
+            disabled={loading || submodulesLoading}
+            onClick={() => {
+              void dispatcher.initSubmodules().then(() => refreshSubmodules());
+            }}
+            className="flex-1 rounded-md border border-border px-2 py-1.5 text-xs hover:bg-surface disabled:opacity-50"
+          >
+            Init all
+          </button>
+          <button
+            type="button"
+            disabled={loading || submodulesLoading}
+            onClick={() => {
+              void dispatcher
+                .updateSubmodules()
+                .then(() => refreshSubmodules());
+            }}
+            className="flex-1 rounded-md border border-border px-2 py-1.5 text-xs hover:bg-surface disabled:opacity-50"
+          >
+            Update all
           </button>
         </div>
       ) : (
