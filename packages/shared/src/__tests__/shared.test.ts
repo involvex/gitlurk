@@ -306,6 +306,78 @@ describe('git worktree channels', () => {
   });
 });
 
+describe('git reflog channels', () => {
+  test('declares reflog list and undo shapes', () => {
+    const listReq = {
+      path: 'D:/repos/demo',
+      limit: 40,
+    } satisfies IpcChannels['git:reflog'];
+    const listRes = {
+      entries: [
+        {
+          sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          selector: 'HEAD@{0}',
+          subject: 'commit: Latest',
+          relativeTime: '2 hours ago',
+        },
+        {
+          sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+          selector: 'HEAD@{1}',
+          subject: 'commit (amend): Previous',
+          relativeTime: '1 day ago',
+        },
+      ],
+    } satisfies IpcResponses['git:reflog'];
+    const undoReq = {
+      path: 'D:/repos/demo',
+      sha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+    } satisfies IpcChannels['git:reflog-undo'];
+    expect(listReq.limit).toBe(40);
+    expect(listRes.entries[0]?.selector).toBe('HEAD@{0}');
+    expect(undoReq.sha.startsWith('bbbb')).toBe(true);
+  });
+});
+
+describe('git branch rename and remote management channels', () => {
+  test('declares rename and remote list/remove/set-url shapes', () => {
+    const renameReq = {
+      path: 'D:/repos/demo',
+      oldName: 'feature/old',
+      newName: 'feature/new',
+    } satisfies IpcChannels['git:branch-rename'];
+    const renameRes = {
+      name: 'feature/new',
+    } satisfies IpcResponses['git:branch-rename'];
+    const listReq = {
+      path: 'D:/repos/demo',
+    } satisfies IpcChannels['git:remote-list'];
+    const listRes = {
+      remotes: [
+        {
+          name: 'origin',
+          fetchUrl: 'https://github.com/acme/demo.git',
+          pushUrl: 'https://github.com/acme/demo.git',
+        },
+      ],
+    } satisfies IpcResponses['git:remote-list'];
+    const removeReq = {
+      path: 'D:/repos/demo',
+      name: 'upstream',
+    } satisfies IpcChannels['git:remote-remove'];
+    const setUrlReq = {
+      path: 'D:/repos/demo',
+      name: 'origin',
+      url: 'https://github.com/acme/demo.git',
+    } satisfies IpcChannels['git:remote-set-url'];
+    expect(renameReq.oldName).toBe('feature/old');
+    expect(renameRes.name).toBe('feature/new');
+    expect(listReq.path).toBeTruthy();
+    expect(listRes.remotes[0]?.name).toBe('origin');
+    expect(removeReq.name).toBe('upstream');
+    expect(setUrlReq.url).toContain('github.com');
+  });
+});
+
 describe('git submodule channels', () => {
   test('declares submodule status/init/update shapes', () => {
     const statusReq = {

@@ -1229,6 +1229,104 @@ export const dispatcher = {
     getStore().showToast(`Branch ${name} created`);
   },
 
+  async renameBranch(oldName: string, newName: string) {
+    const path = getStore().activeRepoPath;
+    const from = oldName.trim();
+    const to = newName.trim();
+    if (!path || !from || !to) return;
+    getStore().setGitOpLoading(true);
+    try {
+      const result = await ipcInvoke('git:branch-rename', {
+        path,
+        oldName: from,
+        newName: to,
+      });
+      await dispatcher.refreshStatus();
+      await dispatcher.refreshBranches();
+      getStore().showToast(`Renamed ${from} → ${result.name}`);
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Rename branch failed',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
+  async listRemotes() {
+    const path = getStore().activeRepoPath;
+    if (!path) {
+      return [] as Array<{
+        name: string;
+        fetchUrl: string;
+        pushUrl: string;
+      }>;
+    }
+    const result = await ipcInvoke('git:remote-list', { path });
+    return result.remotes;
+  },
+
+  async addRemote(name: string, url: string) {
+    const path = getStore().activeRepoPath;
+    const remoteName = name.trim();
+    const remoteUrl = url.trim();
+    if (!path || !remoteName || !remoteUrl) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:remote-add', {
+        path,
+        name: remoteName,
+        url: remoteUrl,
+      });
+      getStore().showToast(`Added remote ${remoteName}`);
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Add remote failed',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
+  async removeRemote(name: string) {
+    const path = getStore().activeRepoPath;
+    const remoteName = name.trim();
+    if (!path || !remoteName) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:remote-remove', { path, name: remoteName });
+      getStore().showToast(`Removed remote ${remoteName}`);
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Remove remote failed',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
+  async setRemoteUrl(name: string, url: string) {
+    const path = getStore().activeRepoPath;
+    const remoteName = name.trim();
+    const remoteUrl = url.trim();
+    if (!path || !remoteName || !remoteUrl) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:remote-set-url', {
+        path,
+        name: remoteName,
+        url: remoteUrl,
+      });
+      getStore().showToast(`Updated URL for ${remoteName}`);
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Set remote URL failed',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
   async checkoutBranch(name: string) {
     const path = getStore().activeRepoPath;
     if (!path) return;
@@ -3021,6 +3119,43 @@ export const dispatcher = {
         error instanceof Error
           ? error.message
           : 'Revert failed (conflicts may need manual resolution)',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
+  async listReflog(limit?: number) {
+    const path = getStore().activeRepoPath;
+    if (!path) {
+      return [] as Array<{
+        sha: string;
+        selector: string;
+        subject: string;
+        relativeTime: string;
+      }>;
+    }
+    const result = await ipcInvoke('git:reflog', {
+      path,
+      limit: limit ?? 40,
+    });
+    return result.entries;
+  },
+
+  async undoViaReflog(sha: string) {
+    const path = getStore().activeRepoPath;
+    const target = sha.trim();
+    if (!path || !target) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:reflog-undo', { path, sha: target });
+      await dispatcher.refreshStatus();
+      await dispatcher.refreshBranches();
+      await dispatcher.refreshCommitLog();
+      getStore().showToast(`Reset to ${target.slice(0, 7)}`);
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Reflog undo failed',
       );
     } finally {
       getStore().setGitOpLoading(false);

@@ -19,9 +19,17 @@ export interface IpcChannels {
   'git:branch-checkout': { path: string; name: string; startPoint?: string };
   'git:branch-cleanup-candidates': { path: string };
   'git:branch-delete': { path: string; name: string; force?: boolean };
+  /** Rename a local branch (`git branch -m`). */
+  'git:branch-rename': { path: string; oldName: string; newName: string };
   'git:is-repo': { path: string };
   'git:get-remote-origin': { path: string };
   'git:remote-add': { path: string; name: string; url: string };
+  /** List remotes with fetch/push URLs (`git remote -v`). */
+  'git:remote-list': { path: string };
+  /** Remove a remote (`git remote remove`). */
+  'git:remote-remove': { path: string; name: string };
+  /** Change a remote URL (`git remote set-url`). */
+  'git:remote-set-url': { path: string; name: string; url: string };
   'dialog:open-directory': { title?: string };
   'dialog:save-directory': { title?: string; defaultPath?: string };
   'dialog:open-file': { title?: string; extensions?: string[] };
@@ -153,6 +161,10 @@ export interface IpcChannels {
   'git:commit-fixup': { path: string; sha: string };
   'git:cherry-pick': { path: string; sha: string };
   'git:revert': { path: string; sha: string };
+  /** Recent HEAD reflog entries for undo. */
+  'git:reflog': { path: string; limit?: number };
+  /** Hard-reset HEAD to a prior reflog SHA (refuses current HEAD). */
+  'git:reflog-undo': { path: string; sha: string };
   /** Merge `branch` into HEAD (no conflict UI yet). */
   'git:merge': { path: string; branch: string };
   /** Rebase HEAD onto `branch` (no conflict UI yet). */
@@ -328,9 +340,19 @@ export interface IpcResponses {
     stale: string[];
   };
   'git:branch-delete': void;
+  'git:branch-rename': { name: string };
   'git:is-repo': { isRepo: boolean };
   'git:get-remote-origin': { url: string | null };
   'git:remote-add': void;
+  'git:remote-list': {
+    remotes: Array<{
+      name: string;
+      fetchUrl: string;
+      pushUrl: string;
+    }>;
+  };
+  'git:remote-remove': void;
+  'git:remote-set-url': void;
   'dialog:open-directory': string | null;
   'dialog:save-directory': string | null;
   'dialog:open-file': string | null;
@@ -487,6 +509,15 @@ export interface IpcResponses {
   'git:commit-fixup': { hash: string };
   'git:cherry-pick': void;
   'git:revert': void;
+  'git:reflog': {
+    entries: Array<{
+      sha: string;
+      selector: string;
+      subject: string;
+      relativeTime: string;
+    }>;
+  };
+  'git:reflog-undo': void;
   'git:merge': void;
   'git:rebase': void;
   'git:abort': void;

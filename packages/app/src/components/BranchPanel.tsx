@@ -24,6 +24,12 @@ type SubmoduleRow = {
   describe: string | null;
 };
 
+type RemoteRow = {
+  name: string;
+  fetchUrl: string;
+  pushUrl: string;
+};
+
 export function BranchPanel() {
   const branches = useAppStore((s) => s.branches);
   const currentBranch = useAppStore((s) => s.currentBranch);
@@ -47,6 +53,18 @@ export function BranchPanel() {
   const [compareOpen, setCompareOpen] = useState(false);
   const [compareBasePick, setCompareBasePick] = useState('');
   const [compareHeadPick, setCompareHeadPick] = useState('');
+  const [renameBranch, setRenameBranch] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [remotes, setRemotes] = useState<RemoteRow[]>([]);
+  const [remotesLoading, setRemotesLoading] = useState(false);
+  const [remoteAddOpen, setRemoteAddOpen] = useState(false);
+  const [remoteName, setRemoteName] = useState('');
+  const [remoteUrl, setRemoteUrl] = useState('');
+  const [editRemote, setEditRemote] = useState<string | null>(null);
+  const [editRemoteUrl, setEditRemoteUrl] = useState('');
+  const [pendingRemoveRemote, setPendingRemoveRemote] = useState<string | null>(
+    null,
+  );
   const [worktrees, setWorktrees] = useState<WorktreeRow[]>([]);
   const [worktreesLoading, setWorktreesLoading] = useState(false);
   const [worktreeAddOpen, setWorktreeAddOpen] = useState(false);
@@ -68,6 +86,25 @@ export function BranchPanel() {
       .getGitInProgress()
       .then(setInProgress)
       .catch(() => setInProgress(null));
+  }, [activeRepoPath]);
+
+  const refreshRemotes = useCallback(() => {
+    if (!activeRepoPath) {
+      setRemotes([]);
+      return;
+    }
+    setRemotesLoading(true);
+    void dispatcher
+      .listRemotes()
+      .then(setRemotes)
+      .catch((error) => {
+        useAppStore
+          .getState()
+          .setError(
+            error instanceof Error ? error.message : 'Failed to list remotes',
+          );
+      })
+      .finally(() => setRemotesLoading(false));
   }, [activeRepoPath]);
 
   const refreshWorktrees = useCallback(() => {
@@ -113,6 +150,10 @@ export function BranchPanel() {
   useEffect(() => {
     refreshInProgress();
   }, [refreshInProgress, loading]);
+
+  useEffect(() => {
+    refreshRemotes();
+  }, [refreshRemotes, loading]);
 
   useEffect(() => {
     refreshWorktrees();
@@ -204,51 +245,112 @@ export function BranchPanel() {
       <ul className="mb-4 max-h-56 space-y-1 overflow-y-auto">
         {branches.map((branch) => (
           <li key={branch} className="rounded-md hover:bg-surface">
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => void dispatcher.checkoutBranch(branch)}
-                className={`min-w-0 flex-1 rounded-md px-2 py-1.5 text-left text-xs ${
-                  branch === currentBranch ? 'bg-primary/20 text-primary' : ''
-                }`}
-              >
-                {branch}
-              </button>
-              {branch !== currentBranch ? (
+            {renameBranch === branch ? (
+              <div className="flex items-center gap-1 px-1 py-1">
+                <input
+                  value={renameValue}
+                  onChange={(e) => setRenameValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setRenameBranch(null);
+                      setRenameValue('');
+                    }
+                    if (e.key === 'Enter' && renameValue.trim()) {
+                      const next = renameValue.trim();
+                      setRenameBranch(null);
+                      setRenameValue('');
+                      void dispatcher.renameBranch(branch, next);
+                    }
+                  }}
+                  autoFocus
+                  className="min-w-0 flex-1 rounded-md border border-border bg-surface px-2 py-1 text-xs outline-none focus:border-primary"
+                />
+                <button
+                  type="button"
+                  disabled={loading || !renameValue.trim()}
+                  onClick={() => {
+                    const next = renameValue.trim();
+                    if (!next) return;
+                    setRenameBranch(null);
+                    setRenameValue('');
+                    void dispatcher.renameBranch(branch, next);
+                  }}
+                  className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRenameBranch(null);
+                    setRenameValue('');
+                  }}
+                  className="rounded border border-border px-1 py-0.5 text-[9px] text-muted hover:bg-surface-elevated"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => void dispatcher.checkoutBranch(branch)}
+                  className={`min-w-0 flex-1 rounded-md px-2 py-1.5 text-left text-xs ${
+                    branch === currentBranch ? 'bg-primary/20 text-primary' : ''
+                  }`}
+                >
+                  {branch}
+                </button>
                 <div className="flex shrink-0 gap-0.5 pr-1">
                   <button
                     type="button"
-                    title={`Merge ${branch} into ${currentBranch || 'current'}`}
-                    disabled={!!inProgress || loading}
-                    onClick={() => setPendingOp({ type: 'merge', branch })}
-                    className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
-                  >
-                    Merge
-                  </button>
-                  <button
-                    type="button"
-                    title={`Rebase ${currentBranch || 'current'} onto ${branch}`}
-                    disabled={!!inProgress || loading}
-                    onClick={() => setPendingOp({ type: 'rebase', branch })}
-                    className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
-                  >
-                    Rebase
-                  </button>
-                  <button
-                    type="button"
-                    title={`Compare ${currentBranch || 'current'}...${branch}`}
-                    disabled={loading || !currentBranch}
+                    title={`Rename ${branch}`}
+                    disabled={loading}
                     onClick={() => {
-                      if (!currentBranch) return;
-                      dispatcher.openCompare(currentBranch, branch);
+                      setRenameBranch(branch);
+                      setRenameValue(branch);
                     }}
                     className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
                   >
-                    Diff
+                    Rename
                   </button>
+                  {branch !== currentBranch ? (
+                    <>
+                      <button
+                        type="button"
+                        title={`Merge ${branch} into ${currentBranch || 'current'}`}
+                        disabled={!!inProgress || loading}
+                        onClick={() => setPendingOp({ type: 'merge', branch })}
+                        className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
+                      >
+                        Merge
+                      </button>
+                      <button
+                        type="button"
+                        title={`Rebase ${currentBranch || 'current'} onto ${branch}`}
+                        disabled={!!inProgress || loading}
+                        onClick={() => setPendingOp({ type: 'rebase', branch })}
+                        className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
+                      >
+                        Rebase
+                      </button>
+                      <button
+                        type="button"
+                        title={`Compare ${currentBranch || 'current'}...${branch}`}
+                        disabled={loading || !currentBranch}
+                        onClick={() => {
+                          if (!currentBranch) return;
+                          dispatcher.openCompare(currentBranch, branch);
+                        }}
+                        className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
+                      >
+                        Diff
+                      </button>
+                    </>
+                  ) : null}
                 </div>
-              ) : null}
-            </div>
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -349,6 +451,137 @@ export function BranchPanel() {
       >
         {cleanupLoading ? 'Loading cleanup…' : 'Clean up branches…'}
       </button>
+
+      <h3 className="mb-3 text-sm font-semibold">Remotes</h3>
+      {remotesLoading ? (
+        <p className="mb-2 text-[10px] text-muted">Loading remotes…</p>
+      ) : (
+        <ul className="mb-3 max-h-40 space-y-1 overflow-y-auto">
+          {remotes.length === 0 ? (
+            <li className="text-[10px] text-muted">No remotes configured.</li>
+          ) : (
+            remotes.map((remote) => (
+              <li
+                key={remote.name}
+                className="rounded-md border border-border/60 px-2 py-1.5"
+              >
+                {editRemote === remote.name ? (
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-medium">{remote.name}</p>
+                    <input
+                      value={editRemoteUrl}
+                      onChange={(e) => setEditRemoteUrl(e.target.value)}
+                      placeholder="https://github.com/org/repo.git"
+                      className="w-full rounded-md border border-border bg-surface px-2 py-1 font-mono text-[10px] outline-none focus:border-primary"
+                    />
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        disabled={loading || !editRemoteUrl.trim()}
+                        onClick={() => {
+                          const url = editRemoteUrl.trim();
+                          if (!url) return;
+                          setEditRemote(null);
+                          void dispatcher
+                            .setRemoteUrl(remote.name, url)
+                            .then(refreshRemotes);
+                        }}
+                        className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
+                      >
+                        Save URL
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditRemote(null)}
+                        className="rounded border border-border px-1 py-0.5 text-[9px] text-muted hover:bg-surface-elevated"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-[10px] font-medium">{remote.name}</p>
+                    <p
+                      className="truncate font-mono text-[10px] text-muted"
+                      title={remote.fetchUrl}
+                    >
+                      {remote.fetchUrl}
+                    </p>
+                    <div className="mt-1 flex gap-1">
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => {
+                          setEditRemote(remote.name);
+                          setEditRemoteUrl(remote.fetchUrl);
+                          setRemoteAddOpen(false);
+                        }}
+                        className="rounded border border-border px-1 py-0.5 text-[9px] hover:bg-surface-elevated disabled:opacity-40"
+                      >
+                        Set URL
+                      </button>
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => setPendingRemoveRemote(remote.name)}
+                        className="rounded border border-border px-1 py-0.5 text-[9px] text-danger hover:bg-surface disabled:opacity-40"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </>
+                )}
+              </li>
+            ))
+          )}
+        </ul>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          setRemoteAddOpen((open) => !open);
+          setRemoteName('');
+          setRemoteUrl('');
+          setEditRemote(null);
+        }}
+        disabled={loading}
+        className="mb-2 w-full rounded-md border border-border px-2 py-1.5 text-xs hover:bg-surface disabled:opacity-50"
+      >
+        {remoteAddOpen ? 'Cancel add remote' : 'Add remote…'}
+      </button>
+      {remoteAddOpen ? (
+        <div className="mb-4 rounded-md border border-border bg-surface p-3">
+          <label className="mb-1 block text-[10px] text-muted">Name</label>
+          <input
+            value={remoteName}
+            onChange={(e) => setRemoteName(e.target.value)}
+            placeholder="origin"
+            className="mb-2 w-full rounded-md border border-border bg-surface-elevated px-2 py-1 text-xs outline-none focus:border-primary"
+          />
+          <label className="mb-1 block text-[10px] text-muted">URL</label>
+          <input
+            value={remoteUrl}
+            onChange={(e) => setRemoteUrl(e.target.value)}
+            placeholder="https://github.com/org/repo.git"
+            className="mb-2 w-full rounded-md border border-border bg-surface-elevated px-2 py-1 font-mono text-[10px] outline-none focus:border-primary"
+          />
+          <button
+            type="button"
+            disabled={loading || !remoteName.trim() || !remoteUrl.trim()}
+            onClick={() => {
+              const name = remoteName.trim();
+              const url = remoteUrl.trim();
+              if (!name || !url) return;
+              setRemoteAddOpen(false);
+              void dispatcher.addRemote(name, url).then(refreshRemotes);
+            }}
+            className="w-full rounded-md bg-accent px-2 py-1.5 text-xs text-white disabled:opacity-50"
+          >
+            Add remote
+          </button>
+        </div>
+      ) : null}
 
       <h3 className="mb-3 text-sm font-semibold">Worktrees</h3>
       {worktreesLoading ? (
@@ -776,6 +1009,20 @@ export function BranchPanel() {
             const target = pendingRemoveWorktree;
             setPendingRemoveWorktree(null);
             void dispatcher.removeWorktree(target).then(refreshWorktrees);
+          }}
+        />
+      ) : null}
+
+      {pendingRemoveRemote ? (
+        <ConfirmDialog
+          title="Remove remote?"
+          message={`Remove remote ${pendingRemoveRemote}? Local branches are kept; the next push/pull needs a remote again.`}
+          confirmLabel="Remove"
+          onCancel={() => setPendingRemoveRemote(null)}
+          onConfirm={() => {
+            const name = pendingRemoveRemote;
+            setPendingRemoveRemote(null);
+            void dispatcher.removeRemote(name).then(refreshRemotes);
           }}
         />
       ) : null}

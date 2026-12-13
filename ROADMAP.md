@@ -4,11 +4,13 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Now
 
-- [ ] Remaining v0.2.1 rows in `suggestions.md` (…)
+- [ ] Remaining v0.2.1 rows in `suggestions.md` (Git LFS, AI Git help, AI PR descriptions)
 
 ## Later
 
 - [ ] Partner Center Store resubmit — **blocked** until Authenticode (SHA256 Trusted Root) exists; do not resubmit unsigned `latest.msi`; do not convert to MSIX (see `docs/ms-store.md`)
+- [ ] Share reflog undo: free announcement draft in SHARE.md
+- [ ] Share branch rename + remote management: free announcement draft in SHARE.md
 - [ ] Share submodules: free announcement draft in SHARE.md
 - [ ] Share worktrees: free announcement draft in SHARE.md
 - [ ] Share compare branches: free announcement draft in SHARE.md
@@ -32,6 +34,8 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Done
 
+- [x] #47 Reflog undo — `git:reflog`/`git:reflog-undo`; History **Undo via reflog…** + confirm hard-reset (refuses current HEAD)
+- [x] Branch rename + remote management — `git:branch-rename`; `git:remote-list`/`remove`/`set-url` (+ existing add); Branch panel Rename + Remotes section
 - [x] #23 Submodule status / init / update — `git:submodule-status`/`init`/`update`; Branch panel list + Init/Update (all or per path)
 - [x] #32 Worktrees — `git:worktree-list`/`add`/`remove`; Branch panel list + Open/Remove + Add worktree (registers via addRepo)
 - [x] #46 Compare branches — `git:compare` three-dot diff + ahead/behind; Branch panel Diff / Compare… → Changes ComparePanel

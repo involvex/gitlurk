@@ -11,6 +11,13 @@ import { layoutCommitGraph, maxGraphColumns } from '../lib/graph-layout';
 const HISTORY_ROW_HEIGHT = 56;
 const HISTORY_OVERSCAN = 12;
 
+type ReflogRow = {
+  sha: string;
+  selector: string;
+  subject: string;
+  relativeTime: string;
+};
+
 export function HistoryPanel() {
   const activeRepoPath = useAppStore((s) => s.activeRepoPath);
   const commitLog = useAppStore((s) => s.commitLog);
@@ -21,6 +28,7 @@ export function HistoryPanel() {
   const commitDiff = useAppStore((s) => s.commitDiff);
   const commitDiffLoading = useAppStore((s) => s.commitDiffLoading);
   const resolvedTheme = useAppStore((s) => s.resolvedTheme);
+  const loading = useAppStore((s) => s.loading);
   const [filter, setFilter] = useState('');
   const [prevRepoPath, setPrevRepoPath] = useState(activeRepoPath);
   const [pendingCherryPickSha, setPendingCherryPickSha] = useState<
@@ -28,6 +36,10 @@ export function HistoryPanel() {
   >(null);
   const [pendingRevertSha, setPendingRevertSha] = useState<string | null>(null);
   const [pendingFixupSha, setPendingFixupSha] = useState<string | null>(null);
+  const [reflogOpen, setReflogOpen] = useState(false);
+  const [reflogLoading, setReflogLoading] = useState(false);
+  const [reflogEntries, setReflogEntries] = useState<ReflogRow[]>([]);
+  const [pendingUndo, setPendingUndo] = useState<ReflogRow | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(480);
@@ -36,7 +48,27 @@ export function HistoryPanel() {
     setPrevRepoPath(activeRepoPath);
     setFilter('');
     setScrollTop(0);
+    setReflogOpen(false);
+    setReflogEntries([]);
+    setPendingUndo(null);
   }
+
+  const openReflog = useCallback(() => {
+    if (!activeRepoPath) return;
+    setReflogOpen(true);
+    setReflogLoading(true);
+    void dispatcher
+      .listReflog(40)
+      .then(setReflogEntries)
+      .catch((error) => {
+        useAppStore
+          .getState()
+          .setError(
+            error instanceof Error ? error.message : 'Failed to load reflog',
+          );
+      })
+      .finally(() => setReflogLoading(false));
+  }, [activeRepoPath]);
 
   useEffect(() => {
     if (activeRepoPath) {
@@ -121,24 +153,96 @@ export function HistoryPanel() {
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
       <header className="border-b border-border px-6 py-4">
-        <h2 className="text-lg font-semibold">History</h2>
-        {commitLogFile ? (
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <p className="text-xs text-muted">
-              Commits touching{' '}
-              <span className="font-mono text-foreground">{commitLogFile}</span>
-            </p>
-            <button
-              type="button"
-              onClick={() => dispatcher.clearFileHistory()}
-              className="rounded border border-border px-2 py-0.5 text-[10px] hover:bg-surface-elevated"
-            >
-              Clear file filter
-            </button>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold">History</h2>
+            {commitLogFile ? (
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <p className="text-xs text-muted">
+                  Commits touching{' '}
+                  <span className="font-mono text-foreground">
+                    {commitLogFile}
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => dispatcher.clearFileHistory()}
+                  className="rounded border border-border px-2 py-0.5 text-[10px] hover:bg-surface-elevated"
+                >
+                  Clear file filter
+                </button>
+              </div>
+            ) : (
+              <p className="text-xs text-muted">
+                Recent commits on this branch
+              </p>
+            )}
           </div>
-        ) : (
-          <p className="text-xs text-muted">Recent commits on this branch</p>
-        )}
+          <button
+            type="button"
+            onClick={() => {
+              if (reflogOpen) {
+                setReflogOpen(false);
+                return;
+              }
+              openReflog();
+            }}
+            disabled={!activeRepoPath || loading || reflogLoading}
+            className="shrink-0 rounded-md border border-border px-2 py-1 text-xs hover:bg-surface-elevated disabled:opacity-50"
+          >
+            {reflogOpen
+              ? 'Close undo'
+              : reflogLoading
+                ? 'Loading reflog…'
+                : 'Undo via reflog…'}
+          </button>
+        </div>
+        {reflogOpen ? (
+          <div className="mt-3 rounded-md border border-border bg-surface-elevated p-3">
+            <p className="mb-2 text-[11px] text-muted">
+              Hard-reset HEAD to a prior reflog entry. Discards uncommitted
+              changes. The current tip ({'HEAD@{0}'}) cannot be undone.
+            </p>
+            {reflogLoading ? (
+              <p className="text-[11px] text-muted">Loading…</p>
+            ) : reflogEntries.length === 0 ? (
+              <p className="text-[11px] text-muted">No reflog entries.</p>
+            ) : (
+              <ul className="max-h-48 space-y-1 overflow-y-auto">
+                {reflogEntries.map((entry, index) => {
+                  const isCurrent = index === 0;
+                  return (
+                    <li
+                      key={`${entry.selector}-${entry.sha}`}
+                      className="flex items-start gap-2 rounded-md border border-border/60 px-2 py-1.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-mono text-[10px] text-muted">
+                          {entry.selector} · {entry.sha.slice(0, 7)} ·{' '}
+                          {entry.relativeTime}
+                        </p>
+                        <p className="truncate text-xs">{entry.subject}</p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isCurrent || loading}
+                        title={
+                          isCurrent
+                            ? 'Already at current HEAD'
+                            : `Reset hard to ${entry.sha.slice(0, 7)}`
+                        }
+                        onClick={() => setPendingUndo(entry)}
+                        className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] text-danger hover:bg-surface disabled:opacity-40"
+                      >
+                        Undo
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        ) : null}
       </header>
       <div className="flex min-h-0 flex-1">
         <div className="flex w-80 shrink-0 flex-col border-r border-border">
@@ -362,6 +466,22 @@ export function HistoryPanel() {
           onConfirm={() => {
             void dispatcher.revertCommit(pendingRevertSha);
             setPendingRevertSha(null);
+          }}
+        />
+      ) : null}
+
+      {pendingUndo ? (
+        <ConfirmDialog
+          title="Undo via reflog?"
+          message={`Hard-reset HEAD to ${pendingUndo.selector} (${pendingUndo.sha.slice(0, 7)})? Uncommitted changes will be discarded. This rewrites the local branch tip.`}
+          confirmLabel="Reset hard"
+          onCancel={() => setPendingUndo(null)}
+          onConfirm={() => {
+            const entry = pendingUndo;
+            setPendingUndo(null);
+            void dispatcher.undoViaReflog(entry.sha).then(() => {
+              openReflog();
+            });
           }}
         />
       ) : null}
