@@ -50,6 +50,7 @@ export interface UiSlice {
   showCloneDialog: boolean;
   cloneDialogUrl: string;
   showCreatePrDialog: boolean;
+  showGitHelpDialog: boolean;
   showTerminal: boolean;
   showPlugins: boolean;
   showSettings: boolean;
@@ -106,6 +107,7 @@ export interface UiSlice {
   setResolvedTheme: (theme: 'light' | 'dark') => void;
   setShowCloneDialog: (show: boolean, url?: string) => void;
   setShowCreatePrDialog: (show: boolean) => void;
+  setShowGitHelpDialog: (show: boolean) => void;
   setShowTerminal: (show: boolean) => void;
   setShowPlugins: (show: boolean) => void;
   setShowSettings: (show: boolean) => void;
@@ -204,6 +206,7 @@ export const createUiSlice: StateCreator<UiSlice> = (set) => ({
   showCloneDialog: false,
   cloneDialogUrl: '',
   showCreatePrDialog: false,
+  showGitHelpDialog: false,
   showTerminal: false,
   showPlugins: false,
   showSettings: false,
@@ -260,6 +263,7 @@ export const createUiSlice: StateCreator<UiSlice> = (set) => ({
       cloneDialogUrl: show ? (url ?? '') : '',
     }),
   setShowCreatePrDialog: (show) => set({ showCreatePrDialog: show }),
+  setShowGitHelpDialog: (show) => set({ showGitHelpDialog: show }),
   setShowTerminal: (show) => set({ showTerminal: show }),
   setShowPlugins: (show) => set({ showPlugins: show }),
   setShowSettings: (show) => set({ showSettings: show }),

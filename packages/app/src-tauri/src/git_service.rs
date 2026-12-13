@@ -83,6 +83,22 @@ pub struct SubmoduleEntry {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct LfsFileEntry {
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LfsStatus {
+    pub installed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    pub patterns: Vec<String>,
+    pub files: Vec<LfsFileEntry>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ReflogEntry {
     pub sha: String,
     /// e.g. `HEAD@{0}`
@@ -1256,6 +1272,81 @@ impl GitService {
         Ok(())
     }
 
+    /// Git LFS status: version, tracked patterns, and ls-files.
+    /// Missing `git-lfs` returns `installed: false` (not an error).
+    pub fn lfs_status(&self, dir: &Path) -> Result<LfsStatus, String> {
+        let version_output = self.exec(&["lfs", "version"], dir)?;
+        if !version_output.status.success() {
+            // Missing git-lfs binary (or broken install) — surface as not installed.
+            return Ok(LfsStatus {
+                installed: false,
+                version: None,
+                patterns: Vec::new(),
+                files: Vec::new(),
+            });
+        }
+        let version = String::from_utf8_lossy(&version_output.stdout)
+            .lines()
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_string();
+
+        let patterns = match self.exec(&["lfs", "track"], dir) {
+            Ok(output) if output.status.success() => {
+                parse_lfs_track_patterns(&String::from_utf8_lossy(&output.stdout))
+            }
+            _ => Vec::new(),
+        };
+
+        let files = match self.exec(&["lfs", "ls-files"], dir) {
+            Ok(output) if output.status.success() => {
+                parse_lfs_ls_files(&String::from_utf8_lossy(&output.stdout))
+            }
+            _ => Vec::new(),
+        };
+
+        Ok(LfsStatus {
+            installed: true,
+            version: if version.is_empty() {
+                None
+            } else {
+                Some(version)
+            },
+            patterns,
+            files,
+        })
+    }
+
+    /// Repo-local `git lfs install --local`.
+    pub fn lfs_install(&self, dir: &Path) -> Result<(), String> {
+        let output = self.exec(&["lfs", "install", "--local"], dir)?;
+        if !output.status.success() {
+            let err = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            return Err(if err.is_empty() {
+                "git lfs install failed (is git-lfs installed?)".into()
+            } else {
+                err
+            });
+        }
+        Ok(())
+    }
+
+    /// Track a path pattern with Git LFS.
+    pub fn lfs_track(&self, dir: &Path, pattern: &str) -> Result<(), String> {
+        let pattern = validate_lfs_pattern(pattern)?;
+        let output = self.exec(&["lfs", "track", pattern], dir)?;
+        if !output.status.success() {
+            let err = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            return Err(if err.is_empty() {
+                "git lfs track failed".into()
+            } else {
+                err
+            });
+        }
+        Ok(())
+    }
+
     /// Line-level blame via `git blame --line-porcelain`.
     pub fn blame_file(
         &self,
@@ -1871,6 +1962,83 @@ fn validate_repo_relative_file(file: &str) -> Result<&str, String> {
     Ok(trimmed)
 }
 
+/// Validate a `git lfs track` pattern (globs allowed; no absolute/`..`/NUL).
+fn validate_lfs_pattern(pattern: &str) -> Result<&str, String> {
+    let trimmed = pattern.trim();
+    if trimmed.is_empty() {
+        return Err("LFS pattern is empty".into());
+    }
+    if trimmed.contains('\0') {
+        return Err("LFS pattern contains NUL".into());
+    }
+    if trimmed.len() > 260 {
+        return Err("LFS pattern is too long".into());
+    }
+    if trimmed.starts_with('/') || trimmed.starts_with('\\') {
+        return Err("LFS pattern must be relative".into());
+    }
+    // Drive-letter absolute paths on Windows
+    let bytes = trimmed.as_bytes();
+    if bytes.len() >= 2 && bytes[1] == b':' && bytes[0].is_ascii_alphabetic() {
+        return Err("LFS pattern must be relative".into());
+    }
+    if trimmed.split(['/', '\\']).any(|seg| seg == "..") {
+        return Err("LFS pattern must not contain ..".into());
+    }
+    Ok(trimmed)
+}
+
+/// Parse `git lfs track` listing lines like `Listing tracked patterns\n    *.psd (.gitattributes)`.
+fn parse_lfs_track_patterns(stdout: &str) -> Vec<String> {
+    let mut patterns = Vec::new();
+    for line in stdout.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty()
+            || trimmed.starts_with("Listing ")
+            || trimmed.starts_with("This will ")
+        {
+            continue;
+        }
+        let pattern = trimmed
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if !pattern.is_empty() && !patterns.iter().any(|p| p == &pattern) {
+            patterns.push(pattern);
+        }
+    }
+    patterns
+}
+
+/// Parse `git lfs ls-files` lines: `oid * path` or `oid - path`.
+fn parse_lfs_ls_files(stdout: &str) -> Vec<LfsFileEntry> {
+    let mut files = Vec::new();
+    for line in stdout.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        // Format: `<oid> <flag> <path>` — path may contain spaces after the flag.
+        let mut parts = trimmed.split_whitespace();
+        let Some(_oid) = parts.next() else {
+            continue;
+        };
+        let Some(_flag) = parts.next() else {
+            files.push(LfsFileEntry {
+                path: trimmed.to_string(),
+            });
+            continue;
+        };
+        let path = parts.collect::<Vec<_>>().join(" ");
+        if !path.is_empty() {
+            files.push(LfsFileEntry { path });
+        }
+    }
+    files
+}
+
 /// Parse `git status -b --porcelain` header after the `## ` prefix.
 /// Examples: `main`, `main...origin/main`, `main...origin/main [ahead 1]`,
 /// `HEAD (no branch)`.
@@ -1915,11 +2083,11 @@ fn find_bundled_git(extra_paths: &[PathBuf]) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::{
-        is_protected_branch, parse_blame_porcelain, parse_left_right_count, parse_reflog,
-        parse_remote_v, parse_status_branch_header, parse_submodule_status,
-        parse_worktree_porcelain, validate_blame_rev, validate_branch_name,
-        validate_remote_name, validate_remote_url, validate_repo_relative_file,
-        validate_worktree_path,
+        is_protected_branch, parse_blame_porcelain, parse_left_right_count, parse_lfs_ls_files,
+        parse_lfs_track_patterns, parse_reflog, parse_remote_v, parse_status_branch_header,
+        parse_submodule_status, parse_worktree_porcelain, validate_blame_rev, validate_branch_name,
+        validate_lfs_pattern, validate_remote_name, validate_remote_url,
+        validate_repo_relative_file, validate_worktree_path,
     };
 
     #[test]
@@ -2153,5 +2321,35 @@ upstream\tgit@github.com:acme/upstream.git (push)
         );
         assert!(validate_remote_url("has space").is_err());
         assert!(validate_remote_url("").is_err());
+    }
+
+    #[test]
+    fn parses_lfs_track_and_ls_files() {
+        let track = "\
+Listing tracked patterns
+    *.psd (.gitattributes)
+    assets/** (.gitattributes)
+";
+        let patterns = parse_lfs_track_patterns(track);
+        assert_eq!(patterns, vec!["*.psd".to_string(), "assets/**".to_string()]);
+
+        let ls = "\
+abcdef0123456789abcdef0123456789abcdef01 * assets/hero.psd
+1111111111111111111111111111111111111111 - fonts/big.ttf
+";
+        let files = parse_lfs_ls_files(ls);
+        assert_eq!(files.len(), 2);
+        assert_eq!(files[0].path, "assets/hero.psd");
+        assert_eq!(files[1].path, "fonts/big.ttf");
+    }
+
+    #[test]
+    fn validates_lfs_patterns() {
+        assert_eq!(validate_lfs_pattern("*.psd").unwrap(), "*.psd");
+        assert_eq!(validate_lfs_pattern("assets/**").unwrap(), "assets/**");
+        assert!(validate_lfs_pattern("").is_err());
+        assert!(validate_lfs_pattern("../secret").is_err());
+        assert!(validate_lfs_pattern("/abs/*.bin").is_err());
+        assert!(validate_lfs_pattern("C:\\abs\\*.bin").is_err());
     }
 }

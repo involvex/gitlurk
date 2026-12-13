@@ -4,6 +4,8 @@ All notable changes to GitLurk Desktop.
 
 ## [Unreleased]
 
+- feat(git): Git LFS status, local install, and track patterns in Branch panel
+- feat(app): AI Git help dialog and AI PR description generation
 - feat(git): list, init, and update submodules from Branch panel
 - feat(ci): unsigned MSIX packaging for Microsoft Store upload
 - feat(git): list, add, and remove worktrees from Branch panel ([0f8db40](https://github.com/involvex/gitlurk/commit/0f8db40))

@@ -24,6 +24,13 @@ type SubmoduleRow = {
   describe: string | null;
 };
 
+type LfsStatus = {
+  installed: boolean;
+  version: string | null;
+  patterns: string[];
+  files: Array<{ path: string }>;
+};
+
 type RemoteRow = {
   name: string;
   fetchUrl: string;
@@ -76,6 +83,9 @@ export function BranchPanel() {
   >(null);
   const [submodules, setSubmodules] = useState<SubmoduleRow[]>([]);
   const [submodulesLoading, setSubmodulesLoading] = useState(false);
+  const [lfsStatus, setLfsStatus] = useState<LfsStatus | null>(null);
+  const [lfsLoading, setLfsLoading] = useState(false);
+  const [lfsPattern, setLfsPattern] = useState('');
 
   const refreshInProgress = useCallback(() => {
     if (!activeRepoPath) {
@@ -147,6 +157,27 @@ export function BranchPanel() {
       .finally(() => setSubmodulesLoading(false));
   }, [activeRepoPath]);
 
+  const refreshLfs = useCallback(() => {
+    if (!activeRepoPath) {
+      setLfsStatus(null);
+      return;
+    }
+    setLfsLoading(true);
+    void dispatcher
+      .getLfsStatus()
+      .then(setLfsStatus)
+      .catch((error) => {
+        useAppStore
+          .getState()
+          .setError(
+            error instanceof Error
+              ? error.message
+              : 'Failed to load Git LFS status',
+          );
+      })
+      .finally(() => setLfsLoading(false));
+  }, [activeRepoPath]);
+
   useEffect(() => {
     refreshInProgress();
   }, [refreshInProgress, loading]);
@@ -162,6 +193,10 @@ export function BranchPanel() {
   useEffect(() => {
     refreshSubmodules();
   }, [refreshSubmodules, loading]);
+
+  useEffect(() => {
+    refreshLfs();
+  }, [refreshLfs, loading]);
 
   const cleanupList = useMemo(() => {
     const seen = new Set<string>();
@@ -826,6 +861,107 @@ export function BranchPanel() {
         </div>
       ) : (
         <div className="mb-4" />
+      )}
+
+      <h3 className="mb-3 text-sm font-semibold">Git LFS</h3>
+      {lfsLoading ? (
+        <p className="mb-2 text-[10px] text-muted">Loading LFS status…</p>
+      ) : !lfsStatus?.installed ? (
+        <div className="mb-4">
+          <p className="mb-2 text-[10px] text-muted">
+            Git LFS is not available. Install the git-lfs binary, then enable it
+            for this repository.
+          </p>
+          <button
+            type="button"
+            disabled={loading || lfsLoading}
+            onClick={() => {
+              void dispatcher.installLfs().then(() => refreshLfs());
+            }}
+            className="w-full rounded-md border border-border px-2 py-1.5 text-xs hover:bg-surface disabled:opacity-50"
+          >
+            Install LFS (local)
+          </button>
+        </div>
+      ) : (
+        <div className="mb-4">
+          <p
+            className="mb-2 truncate text-[10px] text-muted"
+            title={lfsStatus.version ?? ''}
+          >
+            {lfsStatus.version ?? 'Git LFS installed'}
+            {lfsStatus.files.length > 0
+              ? ` · ${lfsStatus.files.length} file${lfsStatus.files.length === 1 ? '' : 's'}`
+              : ''}
+          </p>
+          <ul className="mb-2 max-h-28 space-y-1 overflow-y-auto">
+            {lfsStatus.patterns.length === 0 ? (
+              <li className="text-[10px] text-muted">
+                No tracked patterns yet.
+              </li>
+            ) : (
+              lfsStatus.patterns.map((pattern) => (
+                <li
+                  key={pattern}
+                  className="truncate rounded-md border border-border/60 px-2 py-1 font-mono text-[10px]"
+                  title={pattern}
+                >
+                  {pattern}
+                </li>
+              ))
+            )}
+          </ul>
+          {lfsStatus.files.length > 0 ? (
+            <ul className="mb-2 max-h-24 space-y-0.5 overflow-y-auto">
+              {lfsStatus.files.slice(0, 20).map((file) => (
+                <li
+                  key={file.path}
+                  className="truncate font-mono text-[10px] text-muted"
+                  title={file.path}
+                >
+                  {file.path}
+                </li>
+              ))}
+              {lfsStatus.files.length > 20 ? (
+                <li className="text-[10px] text-muted">
+                  +{lfsStatus.files.length - 20} more
+                </li>
+              ) : null}
+            </ul>
+          ) : null}
+          <div className="flex gap-2">
+            <input
+              value={lfsPattern}
+              onChange={(e) => setLfsPattern(e.target.value)}
+              placeholder="*.psd"
+              className="min-w-0 flex-1 rounded-md border border-border bg-surface px-2 py-1.5 font-mono text-xs"
+            />
+            <button
+              type="button"
+              disabled={loading || lfsLoading || !lfsPattern.trim()}
+              onClick={() => {
+                const pattern = lfsPattern.trim();
+                void dispatcher.trackLfsPattern(pattern).then(() => {
+                  setLfsPattern('');
+                  refreshLfs();
+                });
+              }}
+              className="rounded-md bg-accent px-2 py-1.5 text-xs text-white disabled:opacity-50"
+            >
+              Track
+            </button>
+          </div>
+          <button
+            type="button"
+            disabled={loading || lfsLoading}
+            onClick={() => {
+              void dispatcher.installLfs().then(() => refreshLfs());
+            }}
+            className="mt-2 w-full rounded-md border border-border px-2 py-1.5 text-xs hover:bg-surface disabled:opacity-50"
+          >
+            Re-run install (local)
+          </button>
+        </div>
       )}
 
       {cleanupOpen ? (

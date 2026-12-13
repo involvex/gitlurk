@@ -877,6 +877,42 @@ export const dispatcher = {
     }
   },
 
+  async askGitHelp(question: string) {
+    const trimmed = question.trim();
+    if (!trimmed) return null;
+    try {
+      const { answer } = await ipcInvoke('ai:git-help', { question: trimmed });
+      return answer;
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Failed to get git help',
+      );
+      return null;
+    }
+  },
+
+  async generatePrDescription(base: string, head: string) {
+    const path = getStore().activeRepoPath;
+    const baseRef = base.trim();
+    const headRef = head.trim();
+    if (!path || !baseRef || !headRef || baseRef === headRef) return null;
+    try {
+      const { description } = await ipcInvoke('ai:generate-pr-description', {
+        path,
+        base: baseRef,
+        head: headRef,
+      });
+      return description;
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to generate PR description',
+      );
+      return null;
+    }
+  },
+
   async applyTheme(theme: 'light' | 'dark' | 'system') {
     getStore().setTheme(theme);
     await dispatcher.applyAppearance();
@@ -3099,6 +3135,54 @@ export const dispatcher = {
     } catch (error) {
       getStore().setError(
         error instanceof Error ? error.message : 'Failed to update submodules',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
+  async getLfsStatus() {
+    const path = getStore().activeRepoPath;
+    if (!path) {
+      return {
+        installed: false,
+        version: null as string | null,
+        patterns: [] as string[],
+        files: [] as Array<{ path: string }>,
+      };
+    }
+    return ipcInvoke('git:lfs-status', { path });
+  },
+
+  async installLfs() {
+    const path = getStore().activeRepoPath;
+    if (!path) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:lfs-install', { path });
+      getStore().showToast('Git LFS installed for this repository');
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to install Git LFS (is git-lfs on PATH?)',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
+  async trackLfsPattern(pattern: string) {
+    const path = getStore().activeRepoPath;
+    const trimmed = pattern.trim();
+    if (!path || !trimmed) return;
+    getStore().setGitOpLoading(true);
+    try {
+      await ipcInvoke('git:lfs-track', { path, pattern: trimmed });
+      getStore().showToast(`Tracking ${trimmed} with Git LFS`);
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Failed to track LFS pattern',
       );
     } finally {
       getStore().setGitOpLoading(false);

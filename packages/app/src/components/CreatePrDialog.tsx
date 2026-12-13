@@ -21,6 +21,7 @@ export function CreatePrDialog() {
   const [availableLabels, setAvailableLabels] = useState<
     Array<{ name: string; color: string; description: string }>
   >([]);
+  const [generatingDescription, setGeneratingDescription] = useState(false);
 
   useEffect(() => {
     if (!show) return;
@@ -38,6 +39,7 @@ export function CreatePrDialog() {
       setDraft(false);
       setReviewers('');
       setSelectedLabels([]);
+      setGeneratingDescription(false);
       setHead(headDefault);
       setBase(
         preferredBase ??
@@ -108,17 +110,6 @@ export function CreatePrDialog() {
           />
         </label>
 
-        <label className="mt-3 block text-xs text-muted">
-          Description
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            rows={4}
-            className="mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground"
-            placeholder="Optional details"
-          />
-        </label>
-
         <div className="mt-3 grid grid-cols-2 gap-3">
           <label className="block text-xs text-muted">
             Head (compare)
@@ -155,6 +146,42 @@ export function CreatePrDialog() {
             </select>
           </label>
         </div>
+
+        <label className="mt-3 block text-xs text-muted">
+          Description
+          <textarea
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            rows={4}
+            className="mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground"
+            placeholder="Optional details"
+          />
+        </label>
+        <button
+          type="button"
+          disabled={
+            !username ||
+            !head.trim() ||
+            !base.trim() ||
+            head === base ||
+            generatingDescription ||
+            loading
+          }
+          onClick={() => {
+            setGeneratingDescription(true);
+            void dispatcher
+              .generatePrDescription(base.trim(), head.trim())
+              .then((description) => {
+                if (description) setBody(description);
+              })
+              .finally(() => setGeneratingDescription(false));
+          }}
+          className="mt-2 rounded-md border border-border px-3 py-1.5 text-xs hover:bg-surface disabled:opacity-50"
+        >
+          {generatingDescription
+            ? 'Generating…'
+            : 'Generate description with AI'}
+        </button>
 
         <label className="mt-3 block text-xs text-muted">
           Reviewers

@@ -41,11 +41,11 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 | 43  | Blame view — ✅ DONE                        | M      | `git:blame` porcelain + BlamePanel; Overview/Changes "View blame"; click SHA → History | Working-tree blame; no annotate-on-diff gutter yet           |
 | 46  | Compare branches / refs — ✅ DONE           | S–M    | `git:compare` three-dot + ahead/behind; Branch Diff / Compare… → ComparePanel          | Local branches only (no remote refs picker yet)              |
 | 1   | Line-level staging in a hunk — ✅ DONE      | M      | `buildPartialHunkPatch` + DiffPanel checkboxes → `dispatcher.stageHunk`/`unstageHunk`  | Rebuilds sub-patch with adjusted `@@` counts; no Rust change |
-| 24  | Git LFS status / install / track            | M      | Generic `GitService::exec`; UI patterns exist                                          | Depends on external `git-lfs` binary                         |
+| 24  | Git LFS status / install / track — ✅ DONE  | M      | `git:lfs-*` + Branch panel LFS section                                                 | Depends on external `git-lfs` binary; no migrate UI          |
 | 47  | Reflog undo after amend/revert — ✅ DONE    | M      | `git:reflog` + `git:reflog-undo` + History Undo via reflog panel                       | Hard reset; refuses current HEAD; confirm required           |
 | —   | Branch rename + remote management — ✅ DONE | S–M    | `git:branch-rename`; `git:remote-list`/`remove`/`set-url`; Branch panel Remotes        | Does not invent a default remote when origin is missing      |
-| 21  | AI Git help dialog                          | S      | `ai.rs` chat-completions + keyring + model plumbing                                    | No diff context required; simple prompt dialog               |
-| 20  | AI PR description generation                | S–M    | Reuse `build_diff_summary` and existing AI command patterns                            | Add new `ai:generate-pr-description` channel/command         |
+| 21  | AI Git help dialog — ✅ DONE                | S      | `ai:git-help` + command palette dialog                                                 | Explain only; never runs git                                 |
+| 20  | AI PR description generation — ✅ DONE      | S–M    | `ai:generate-pr-description` + Create PR dialog button                                 | Truncated `base...head` diff; needs saved AI key             |
 
 ### v0.2.2 — GitHub & platform depth
 
@@ -336,10 +336,10 @@ Extend the existing AI commit feature:
 - Generate PR descriptions from diff
 - Summarize changes across multiple commits
 
-> **Have:** working commit generation across opencode/kilo providers. Style param now passed from UI (`ChangesView.tsx` select).
-> **Missing:** conventional-commit validation; no PR description gen; no multi-commit summarization.
+> **Have:** working commit generation across opencode/kilo providers. Style param now passed from UI (`ChangesView.tsx` select). Create PR dialog **Generate description with AI** via `ai:generate-pr-description` (`base...head` diff, 10k cap).
+> **Missing:** conventional-commit validation; no multi-commit summarization.
 
-### 21. AI-Powered Git Help — ❌ NOT STARTED
+### 21. AI-Powered Git Help — ✅ DONE
 
 **Priority: Low** | **Complexity: Low**
 
@@ -348,6 +348,9 @@ In-app AI assistant for git commands:
 - Explain what a git command does
 - Suggest commands based on intent
 - Help resolve merge conflicts
+
+> **Have:** command palette **AI Git help** dialog → `ai:git-help` (explain only; no repo diff / no git execution).
+> **Missing:** merge-conflict assistant; running suggested commands.
 
 ---
 
@@ -376,7 +379,7 @@ Submodule operations in the UI:
 
 > **Have:** clone-time `--recurse-submodules`; Branch panel status list + Init/Update (all or per path) via `git:submodule-status`/`init`/`update`.
 
-### 24. Git LFS Support — ❌ NOT STARTED
+### 24. Git LFS Support — 🟡 PARTIAL
 
 **Priority: Medium** | **Complexity: Medium**
 
@@ -385,6 +388,9 @@ Large File Storage integration:
 - Show LFS tracked files
 - Install/uninstall LFS
 - Migrate files to/from LFS
+
+> **Have:** Branch panel Git LFS section — status (`git lfs version` / `track` / `ls-files`), local install, track pattern via `git:lfs-status`/`install`/`track`.
+> **Missing:** migrate, uninstall, smudge debugging.
 
 ### 25. Interactive Git Rebase Editor — ❌ NOT STARTED
 
@@ -769,14 +775,14 @@ _No known bugs currently tracked._
 | Git Operations              | 7      | 5      | 1       | 1           |
 | GitHub Integration          | 5      | 1      | 3       | 1           |
 | UI/UX Improvements          | 6      | 3      | 1       | 2           |
-| AI Features                 | 3      | 0      | 1       | 2           |
-| Developer Experience        | 4      | 1      | 0       | 3           |
+| AI Features                 | 3      | 1      | 1       | 1           |
+| Developer Experience        | 4      | 1      | 1       | 2           |
 | Performance & Reliability   | 3      | 2      | 0       | 1           |
 | Security & Privacy          | 2      | 0      | 1       | 1           |
 | Integration & Extensibility | 4      | 0      | 1       | 3           |
 | Polish & Quality of Life    | 6      | 4      | 1       | 1           |
 | Recently Added              | 17     | 7      | 4       | 6           |
-| **Total**                   | **57** | **23** | **13**  | **21**      |
+| **Total**                   | **57** | **24** | **14**  | **19**      |
 
 ---
 

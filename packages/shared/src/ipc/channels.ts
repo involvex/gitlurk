@@ -149,6 +149,12 @@ export interface IpcChannels {
   'git:submodule-init': { path: string; submodulePath?: string };
   /** Update checked-out submodules (`git submodule update`). */
   'git:submodule-update': { path: string; submodulePath?: string };
+  /** Git LFS version, tracked patterns, and ls-files (missing binary → installed false). */
+  'git:lfs-status': { path: string };
+  /** Repo-local `git lfs install`. */
+  'git:lfs-install': { path: string };
+  /** Track a path pattern with Git LFS (`git lfs track`). */
+  'git:lfs-track': { path: string; pattern: string };
   'git:tag-list': { path: string };
   'git:tag-create': { path: string; name: string; message?: string };
   'git:tag-delete': { path: string; name: string };
@@ -276,6 +282,14 @@ export interface IpcChannels {
   'ai:has-api-key': { provider: 'opencode' | 'kilo' };
   'ai:list-models': Record<string, never>;
   'ai:generate-commit-message': { path: string; style?: string };
+  /** Explain a git question or command (no execution, no repo diff). */
+  'ai:git-help': { question: string };
+  /** Generate a PR description from `git diff base...head`. */
+  'ai:generate-pr-description': {
+    path: string;
+    base: string;
+    head: string;
+  };
   'ai:test-connection': Record<string, never>;
   'dev:gh-version': Record<string, never>;
   'dev:gh-auth-status': Record<string, never>;
@@ -499,6 +513,14 @@ export interface IpcResponses {
   };
   'git:submodule-init': void;
   'git:submodule-update': void;
+  'git:lfs-status': {
+    installed: boolean;
+    version: string | null;
+    patterns: string[];
+    files: Array<{ path: string }>;
+  };
+  'git:lfs-install': void;
+  'git:lfs-track': void;
   'git:tag-list': {
     entries: Array<{ name: string; message?: string }>;
   };
@@ -746,6 +768,8 @@ export interface IpcResponses {
   'ai:has-api-key': { hasKey: boolean };
   'ai:list-models': { models: string[]; provider: string };
   'ai:generate-commit-message': { message: string };
+  'ai:git-help': { answer: string };
+  'ai:generate-pr-description': { description: string };
   'ai:test-connection': { ok: boolean; provider: string };
   'dev:gh-version': { installed: boolean; version: string | null };
   'dev:gh-auth-status': { loggedIn: boolean; summary: string };

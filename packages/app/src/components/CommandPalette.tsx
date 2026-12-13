@@ -232,6 +232,13 @@ export function CommandPalette() {
         run: () => useAppStore.getState().setShowCreatePrDialog(true),
       },
       {
+        id: 'git-help',
+        label: 'AI Git help',
+        group: 'AI',
+        keywords: 'explain command rebase merge help assistant',
+        run: () => useAppStore.getState().setShowGitHelpDialog(true),
+      },
+      {
         id: 'refresh-dashboard',
         label: 'Refresh all repos',
         group: 'Git',
