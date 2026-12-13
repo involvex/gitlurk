@@ -489,6 +489,32 @@ pub fn git_submodule_update(
 }
 
 #[tauri::command(rename_all = "camelCase")]
+pub fn git_lfs_status(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    let dir = validate_repo_path(&path)?;
+    let status = state.git.lfs_status(&dir)?;
+    Ok(serde_json::to_value(status).map_err(|e| e.to_string())?)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_lfs_install(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let dir = validate_repo_path(&path)?;
+    state.git.lfs_install(&dir)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_lfs_track(
+    state: State<'_, AppState>,
+    path: String,
+    pattern: String,
+) -> Result<(), String> {
+    let dir = validate_repo_path(&path)?;
+    state.git.lfs_track(&dir, &pattern)
+}
+
+#[tauri::command(rename_all = "camelCase")]
 pub fn git_tag_list(state: State<'_, AppState>, path: String) -> Result<serde_json::Value, String> {
     let dir = validate_repo_path(&path)?;
     let entries = state.git.tag_list(&dir)?;

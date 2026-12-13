@@ -4,11 +4,14 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Now
 
-- [ ] Remaining v0.2.1 rows in `suggestions.md` (Git LFS, AI Git help, AI PR descriptions)
+- [ ] First v0.2.2 row in `suggestions.md` (Issue list / create / close)
 
 ## Later
 
 - [ ] Partner Center Store resubmit — **blocked** until Authenticode (SHA256 Trusted Root) exists; do not resubmit unsigned `latest.msi`; do not convert to MSIX (see `docs/ms-store.md`)
+- [ ] Share Git LFS status / install / track: free announcement draft in SHARE.md
+- [ ] Share AI Git help dialog: free announcement draft in SHARE.md
+- [ ] Share AI PR description generation: free announcement draft in SHARE.md
 - [ ] Share reflog undo: free announcement draft in SHARE.md
 - [ ] Share branch rename + remote management: free announcement draft in SHARE.md
 - [ ] Share submodules: free announcement draft in SHARE.md
@@ -34,6 +37,9 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Done
 
+- [x] #24 Git LFS status / install / track — `git:lfs-status`/`install`/`track`; Branch panel LFS section
+- [x] #21 AI Git help dialog — `ai:git-help` + command palette dialog (explain only)
+- [x] #20 AI PR description generation — `ai:generate-pr-description` from `base...head`; Create PR dialog button
 - [x] #47 Reflog undo — `git:reflog`/`git:reflog-undo`; History **Undo via reflog…** + confirm hard-reset (refuses current HEAD)
 - [x] Branch rename + remote management — `git:branch-rename`; `git:remote-list`/`remove`/`set-url` (+ existing add); Branch panel Rename + Remotes section
 - [x] #23 Submodule status / init / update — `git:submodule-status`/`init`/`update`; Branch panel list + Init/Update (all or per path)

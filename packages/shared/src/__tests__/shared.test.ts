@@ -413,6 +413,55 @@ describe('git submodule channels', () => {
   });
 });
 
+describe('git lfs channels', () => {
+  test('declares lfs status/install/track shapes', () => {
+    const statusReq = {
+      path: 'D:/repos/demo',
+    } satisfies IpcChannels['git:lfs-status'];
+    const statusRes = {
+      installed: true,
+      version: 'git-lfs/3.4.0',
+      patterns: ['*.psd', '*.zip'],
+      files: [{ path: 'assets/hero.psd' }],
+    } satisfies IpcResponses['git:lfs-status'];
+    const installReq = {
+      path: 'D:/repos/demo',
+    } satisfies IpcChannels['git:lfs-install'];
+    const trackReq = {
+      path: 'D:/repos/demo',
+      pattern: '*.psd',
+    } satisfies IpcChannels['git:lfs-track'];
+    expect(statusReq.path).toBeTruthy();
+    expect(statusRes.installed).toBe(true);
+    expect(statusRes.patterns).toContain('*.psd');
+    expect(installReq.path).toBeTruthy();
+    expect(trackReq.pattern).toBe('*.psd');
+  });
+});
+
+describe('ai help and pr description channels', () => {
+  test('declares git-help and generate-pr-description shapes', () => {
+    const helpReq = {
+      question: 'What does git rebase --onto do?',
+    } satisfies IpcChannels['ai:git-help'];
+    const helpRes = {
+      answer: 'It replays commits onto a new base.',
+    } satisfies IpcResponses['ai:git-help'];
+    const prReq = {
+      path: 'D:/repos/demo',
+      base: 'main',
+      head: 'feature/x',
+    } satisfies IpcChannels['ai:generate-pr-description'];
+    const prRes = {
+      description: '## Summary\n- Add feature x',
+    } satisfies IpcResponses['ai:generate-pr-description'];
+    expect(helpReq.question.length).toBeGreaterThan(0);
+    expect(helpRes.answer.length).toBeGreaterThan(0);
+    expect(prReq.base).toBe('main');
+    expect(prRes.description).toContain('Summary');
+  });
+});
+
 describe('git compare channel', () => {
   test('declares compare request and ahead/behind response shapes', () => {
     const req = {

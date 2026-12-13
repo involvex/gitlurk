@@ -134,27 +134,8 @@ struct ChatMessage {
     content: Option<String>,
 }
 
-#[tauri::command(rename_all = "camelCase")]
-pub fn ai_generate_commit_message(
-    state: State<'_, AppState>,
-    path: String,
-    style: Option<String>,
-) -> Result<serde_json::Value, String> {
-    let settings = read_settings(&state);
-    let provider = normalize_provider(&settings.ai_provider)?;
-    let api_key = get_api_key(provider)?;
-    let repo_path = validate_repo_path(&path)?;
-    let summary = build_diff_summary(&state, &repo_path)?;
-
-    let style_hint = style.unwrap_or_else(|| "concise conventional commit".into());
-    let system = format!(
-        "You write git commit messages. Reply with only the commit message text \
-         (subject + optional body). Prefer {style_hint} style. No quotes or markdown fences."
-    );
-    let user =
-        format!("Repository changes:\n\n{summary}\n\nWrite a commit message for these changes.");
-
-    let (base_url, model) = if provider == "kilo" {
+fn provider_endpoint(settings: &Settings, provider: &str) -> (String, String) {
+    if provider == "kilo" {
         let base = if settings.kilo_base_url.trim().is_empty() {
             "https://api.kilo.ai/v1".to_string()
         } else {
@@ -173,8 +154,18 @@ pub fn ai_generate_commit_message(
             settings.ai_model.clone()
         };
         (OPENCODE_BASE.to_string(), model)
-    };
+    }
+}
 
+fn chat_completion(
+    settings: &Settings,
+    provider: &str,
+    api_key: &str,
+    system: &str,
+    user: &str,
+    max_tokens: u32,
+) -> Result<String, String> {
+    let (base_url, model) = provider_endpoint(settings, provider);
     let client = Client::new();
     let body = serde_json::json!({
         "model": model,
@@ -183,7 +174,7 @@ pub fn ai_generate_commit_message(
             { "role": "user", "content": user },
         ],
         "temperature": 0.3,
-        "max_tokens": 400,
+        "max_tokens": max_tokens,
     });
 
     let response = client
@@ -211,10 +202,84 @@ pub fn ai_generate_commit_message(
         .to_string();
 
     if message.is_empty() {
-        return Err("AI returned an empty commit message".into());
+        return Err("AI returned an empty response".into());
+    }
+    Ok(message)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn ai_generate_commit_message(
+    state: State<'_, AppState>,
+    path: String,
+    style: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let settings = read_settings(&state);
+    let provider = normalize_provider(&settings.ai_provider)?;
+    let api_key = get_api_key(provider)?;
+    let repo_path = validate_repo_path(&path)?;
+    let summary = build_diff_summary(&state, &repo_path)?;
+
+    let style_hint = style.unwrap_or_else(|| "concise conventional commit".into());
+    let system = format!(
+        "You write git commit messages. Reply with only the commit message text \
+         (subject + optional body). Prefer {style_hint} style. No quotes or markdown fences."
+    );
+    let user =
+        format!("Repository changes:\n\n{summary}\n\nWrite a commit message for these changes.");
+
+    let message = chat_completion(&settings, provider, &api_key, &system, &user, 400)?;
+    Ok(serde_json::json!({ "message": message }))
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn ai_git_help(
+    state: State<'_, AppState>,
+    question: String,
+) -> Result<serde_json::Value, String> {
+    let question = question.trim();
+    if question.is_empty() {
+        return Err("Ask a git question first".into());
+    }
+    if question.len() > 4_000 {
+        return Err("Question is too long".into());
     }
 
-    Ok(serde_json::json!({ "message": message }))
+    let settings = read_settings(&state);
+    let provider = normalize_provider(&settings.ai_provider)?;
+    let api_key = get_api_key(provider)?;
+
+    let system = "You are a helpful git expert. Explain git concepts and commands clearly. \
+         Suggest commands when useful, but never claim you ran them. \
+         Do not invent repository state. Keep answers concise.";
+    let user = format!("Git question:\n\n{question}");
+
+    let answer = chat_completion(&settings, provider, &api_key, system, &user, 800)?;
+    Ok(serde_json::json!({ "answer": answer }))
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn ai_generate_pr_description(
+    state: State<'_, AppState>,
+    path: String,
+    base: String,
+    head: String,
+) -> Result<serde_json::Value, String> {
+    let settings = read_settings(&state);
+    let provider = normalize_provider(&settings.ai_provider)?;
+    let api_key = get_api_key(provider)?;
+    let repo_path = validate_repo_path(&path)?;
+    let summary = build_range_diff_summary(&state, &repo_path, &base, &head)?;
+
+    let system = "You write pull request descriptions for GitHub. Reply with only the \
+         description markdown (short summary plus optional bullet list). \
+         No title line, no quotes, no surrounding fences.";
+    let user = format!(
+        "Pull request from `{head}` into `{base}`.\n\nChanges:\n\n{summary}\n\n\
+         Write a pull request description."
+    );
+
+    let description = chat_completion(&settings, provider, &api_key, system, &user, 800)?;
+    Ok(serde_json::json!({ "description": description }))
 }
 
 #[tauri::command(rename_all = "camelCase")]
@@ -316,6 +381,37 @@ fn build_diff_summary(state: &AppState, repo_path: &Path) -> Result<String, Stri
 
     if !patch_buf.is_empty() {
         parts.push(format!("Diff excerpts:{patch_buf}"));
+    }
+
+    Ok(parts.join("\n\n"))
+}
+
+fn build_range_diff_summary(
+    state: &AppState,
+    repo_path: &Path,
+    base: &str,
+    head: &str,
+) -> Result<String, String> {
+    let (diff, behind, ahead) = state.git.compare_branches(repo_path, base, head)?;
+    let mut parts = Vec::new();
+    parts.push(format!(
+        "Range: {base}...{head}\nAhead: {ahead}\nBehind: {behind}"
+    ));
+
+    if diff.is_binary {
+        parts.push("Diff includes binary files.".into());
+    }
+
+    let patch = diff.patch.trim();
+    if patch.is_empty() {
+        parts.push("No textual diff for this range.".into());
+    } else {
+        let truncated = if patch.len() > MAX_DIFF_CHARS {
+            &patch[..MAX_DIFF_CHARS]
+        } else {
+            patch
+        };
+        parts.push(format!("Diff excerpts:\n{truncated}"));
     }
 
     Ok(parts.join("\n\n"))

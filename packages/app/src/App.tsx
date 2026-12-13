@@ -7,6 +7,7 @@ import { ReposDashboardView } from './components/ReposDashboardView';
 import { DiscoverView } from './components/DiscoverView';
 import { CloneDialog } from './components/CloneDialog';
 import { CreatePrDialog } from './components/CreatePrDialog';
+import { GitHelpDialog } from './components/GitHelpDialog';
 import { BranchPanel } from './components/BranchPanel';
 import { StashPanel } from './components/StashPanel';
 import { PullRequestPanel } from './components/PullRequestPanel';
@@ -292,6 +293,7 @@ export function App() {
       </div>
       <CloneDialog />
       <CreatePrDialog />
+      <GitHelpDialog />
       <AuthDialog />
       <SettingsDialog />
       <GhRunWatchDialog />
