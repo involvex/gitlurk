@@ -58,6 +58,37 @@ pub fn git_remote_add(
 }
 
 #[tauri::command(rename_all = "camelCase")]
+pub fn git_remote_list(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    let dir = validate_repo_path(&path)?;
+    let remotes = state.git.remote_list(&dir)?;
+    Ok(serde_json::json!({ "remotes": remotes }))
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_remote_remove(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+) -> Result<(), String> {
+    let dir = validate_repo_path(&path)?;
+    state.git.remote_remove(&dir, &name)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_remote_set_url(
+    state: State<'_, AppState>,
+    path: String,
+    name: String,
+    url: String,
+) -> Result<(), String> {
+    let dir = validate_repo_path(&path)?;
+    state.git.remote_set_url(&dir, &name, &url)
+}
+
+#[tauri::command(rename_all = "camelCase")]
 pub fn git_commit(
     state: State<'_, AppState>,
     path: String,
@@ -143,6 +174,18 @@ pub fn git_branch_delete(
     state
         .git
         .branch_delete(&dir, &name, force.unwrap_or(false))
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_branch_rename(
+    state: State<'_, AppState>,
+    path: String,
+    old_name: String,
+    new_name: String,
+) -> Result<serde_json::Value, String> {
+    let dir = validate_repo_path(&path)?;
+    let name = state.git.branch_rename(&dir, &old_name, &new_name)?;
+    Ok(serde_json::json!({ "name": name }))
 }
 
 #[tauri::command(rename_all = "camelCase")]
@@ -522,6 +565,27 @@ pub fn git_cherry_pick(
 pub fn git_revert(state: State<'_, AppState>, path: String, sha: String) -> Result<(), String> {
     let dir = validate_repo_path(&path)?;
     state.git.revert_commit(&dir, &sha)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_reflog(
+    state: State<'_, AppState>,
+    path: String,
+    limit: Option<u32>,
+) -> Result<serde_json::Value, String> {
+    let dir = validate_repo_path(&path)?;
+    let entries = state.git.reflog(&dir, limit)?;
+    Ok(serde_json::json!({ "entries": entries }))
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_reflog_undo(
+    state: State<'_, AppState>,
+    path: String,
+    sha: String,
+) -> Result<(), String> {
+    let dir = validate_repo_path(&path)?;
+    state.git.reflog_undo(&dir, &sha)
 }
 
 #[tauri::command(rename_all = "camelCase")]

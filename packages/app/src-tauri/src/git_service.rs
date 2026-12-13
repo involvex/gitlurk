@@ -82,6 +82,24 @@ pub struct SubmoduleEntry {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReflogEntry {
+    pub sha: String,
+    /// e.g. `HEAD@{0}`
+    pub selector: String,
+    pub subject: String,
+    pub relative_time: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteEntry {
+    pub name: String,
+    pub fetch_url: String,
+    pub push_url: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct GitStatusResult {
     pub staged: Vec<String>,
     pub unstaged: Vec<String>,
@@ -278,6 +296,8 @@ impl GitService {
     }
 
     pub fn add_remote(&self, dir: &Path, name: &str, url: &str) -> Result<(), String> {
+        let name = validate_remote_name(name)?;
+        let url = validate_remote_url(url)?;
         let output = self.exec(&["remote", "add", name, url], dir)?;
         if output.status.success() {
             return Ok(());
@@ -288,6 +308,33 @@ impl GitService {
             return Ok(());
         }
         Err(stderr.trim().to_string())
+    }
+
+    pub fn remote_list(&self, dir: &Path) -> Result<Vec<RemoteEntry>, String> {
+        let output = self.exec(&["remote", "-v"], dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(parse_remote_v(&String::from_utf8_lossy(&output.stdout)))
+    }
+
+    pub fn remote_remove(&self, dir: &Path, name: &str) -> Result<(), String> {
+        let name = validate_remote_name(name)?;
+        let output = self.exec(&["remote", "remove", name], dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(())
+    }
+
+    pub fn remote_set_url(&self, dir: &Path, name: &str, url: &str) -> Result<(), String> {
+        let name = validate_remote_name(name)?;
+        let url = validate_remote_url(url)?;
+        let output = self.exec(&["remote", "set-url", name, url], dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(())
     }
 
     pub fn commit(
@@ -565,6 +612,73 @@ impl GitService {
         }
         let flag = if force { "-D" } else { "-d" };
         let output = self.exec(&["branch", flag, name], dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(())
+    }
+
+    pub fn branch_rename(
+        &self,
+        dir: &Path,
+        old_name: &str,
+        new_name: &str,
+    ) -> Result<String, String> {
+        let old_name = validate_branch_name(old_name)?;
+        let new_name = validate_branch_name(new_name)?;
+        if old_name == new_name {
+            return Err("New branch name must differ from the current name".into());
+        }
+        let output = self.exec(&["branch", "-m", old_name, new_name], dir)?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(new_name.to_string())
+    }
+
+    /// Recent HEAD reflog entries (`git reflog`), newest first.
+    pub fn reflog(&self, dir: &Path, limit: Option<u32>) -> Result<Vec<ReflogEntry>, String> {
+        let n = limit.unwrap_or(40).clamp(1, 200).to_string();
+        let output = self.exec(
+            &[
+                "reflog",
+                "show",
+                "HEAD",
+                "-n",
+                &n,
+                "--format=%H%x00%gd%x00%gs%x00%cr",
+            ],
+            dir,
+        )?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        Ok(parse_reflog(&String::from_utf8_lossy(&output.stdout)))
+    }
+
+    /// Hard-reset to a prior reflog SHA. Refuses the current HEAD tip.
+    pub fn reflog_undo(&self, dir: &Path, sha: &str) -> Result<(), String> {
+        if !sha.chars().all(|c| c.is_ascii_hexdigit()) || sha.len() < 4 || sha.len() > 40 {
+            return Err("Invalid commit SHA".into());
+        }
+        let head_output = self.exec(&["rev-parse", "HEAD"], dir)?;
+        if !head_output.status.success() {
+            return Err(String::from_utf8_lossy(&head_output.stderr)
+                .trim()
+                .to_string());
+        }
+        let head = String::from_utf8_lossy(&head_output.stdout)
+            .trim()
+            .to_string();
+        if head.is_empty() {
+            return Err("Could not resolve HEAD".into());
+        }
+        if head.eq_ignore_ascii_case(sha)
+            || (sha.len() < head.len() && head[..sha.len()].eq_ignore_ascii_case(sha))
+        {
+            return Err("Refusing to undo the current HEAD entry".into());
+        }
+        let output = self.exec(&["reset", "--hard", sha], dir)?;
         if !output.status.success() {
             return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
         }
@@ -1380,6 +1494,118 @@ fn validate_branch_name(name: &str) -> Result<&str, String> {
     Ok(trimmed)
 }
 
+fn validate_remote_name(name: &str) -> Result<&str, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err("Remote name is empty".into());
+    }
+    if trimmed.contains('\0')
+        || trimmed.contains("..")
+        || trimmed.starts_with('-')
+        || trimmed.contains([' ', '\\', '/', '\t', '\n', '\r'])
+    {
+        return Err("Invalid remote name".into());
+    }
+    Ok(trimmed)
+}
+
+fn validate_remote_url(url: &str) -> Result<&str, String> {
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return Err("Remote URL is empty".into());
+    }
+    if trimmed.contains('\0') || trimmed.contains([' ', '\t', '\n', '\r']) {
+        return Err("Invalid remote URL".into());
+    }
+    Ok(trimmed)
+}
+
+/// Parse `git reflog --format=%H%x00%gd%x00%gs%x00%cr` lines.
+fn parse_reflog(stdout: &str) -> Vec<ReflogEntry> {
+    let mut entries = Vec::new();
+    for line in stdout.lines() {
+        let trimmed = line.trim_end_matches('\r');
+        if trimmed.is_empty() {
+            continue;
+        }
+        let parts: Vec<&str> = trimmed.split('\0').collect();
+        if parts.len() < 4 {
+            continue;
+        }
+        let sha = parts[0].trim();
+        let selector = parts[1].trim();
+        let subject = parts[2].trim();
+        let relative_time = parts[3].trim();
+        if sha.is_empty() || selector.is_empty() {
+            continue;
+        }
+        if !sha.chars().all(|c| c.is_ascii_hexdigit()) {
+            continue;
+        }
+        entries.push(ReflogEntry {
+            sha: sha.to_string(),
+            selector: selector.to_string(),
+            subject: subject.to_string(),
+            relative_time: relative_time.to_string(),
+        });
+    }
+    entries
+}
+
+/// Parse `git remote -v` into unique remotes with fetch/push URLs.
+fn parse_remote_v(stdout: &str) -> Vec<RemoteEntry> {
+    let mut order: Vec<String> = Vec::new();
+    let mut map: std::collections::HashMap<String, (String, String)> =
+        std::collections::HashMap::new();
+
+    for line in stdout.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut parts = trimmed.split_whitespace();
+        let name = match parts.next() {
+            Some(n) if !n.is_empty() => n,
+            _ => continue,
+        };
+        let url = match parts.next() {
+            Some(u) if !u.is_empty() => u,
+            _ => continue,
+        };
+        let kind = parts.next().unwrap_or("");
+        if !map.contains_key(name) {
+            order.push(name.to_string());
+            map.insert(name.to_string(), (String::new(), String::new()));
+        }
+        if let Some(entry) = map.get_mut(name) {
+            if kind == "(fetch)" {
+                entry.0 = url.to_string();
+            } else if kind == "(push)" {
+                entry.1 = url.to_string();
+            } else if entry.0.is_empty() {
+                entry.0 = url.to_string();
+            }
+        }
+    }
+
+    order
+        .into_iter()
+        .filter_map(|name| {
+            let (fetch, push) = map.remove(&name)?;
+            let push_url = if push.is_empty() {
+                fetch.clone()
+            } else {
+                push
+            };
+            Some(RemoteEntry {
+                name,
+                fetch_url: fetch,
+                push_url,
+            })
+        })
+        .collect()
+}
+
 fn paths_equal(a: &Path, b: &Path) -> bool {
     let norm = |p: &Path| {
         p.to_string_lossy()
@@ -1689,9 +1915,10 @@ fn find_bundled_git(extra_paths: &[PathBuf]) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::{
-        is_protected_branch, parse_blame_porcelain, parse_left_right_count,
-        parse_status_branch_header, parse_submodule_status, parse_worktree_porcelain,
-        validate_blame_rev, validate_branch_name, validate_repo_relative_file,
+        is_protected_branch, parse_blame_porcelain, parse_left_right_count, parse_reflog,
+        parse_remote_v, parse_status_branch_header, parse_submodule_status,
+        parse_worktree_porcelain, validate_blame_rev, validate_branch_name,
+        validate_remote_name, validate_remote_url, validate_repo_relative_file,
         validate_worktree_path,
     };
 
@@ -1874,5 +2101,57 @@ U3333333333333333333333333333333333333333 libs/conflict
         assert_eq!(entries[2].describe.as_deref(), Some("heads/main"));
         assert_eq!(entries[3].state, "conflict");
         assert_eq!(entries[3].sha, "3333333333333333333333333333333333333333");
+    }
+
+    #[test]
+    fn parses_reflog_null_separated_lines() {
+        let sample = "\
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\0HEAD@{0}\0commit: Latest\02 hours ago
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\0HEAD@{1}\0commit (amend): Previous\01 day ago
+not-a-sha\0HEAD@{2}\0junk\03 days ago
+";
+        let entries = parse_reflog(sample);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].selector, "HEAD@{0}");
+        assert_eq!(entries[0].subject, "commit: Latest");
+        assert_eq!(entries[0].relative_time, "2 hours ago");
+        assert_eq!(
+            entries[1].sha,
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        );
+        assert_eq!(entries[1].subject, "commit (amend): Previous");
+    }
+
+    #[test]
+    fn parses_remote_v_fetch_and_push() {
+        let sample = "\
+origin\thttps://github.com/acme/demo.git (fetch)
+origin\thttps://github.com/acme/demo.git (push)
+upstream\tgit@github.com:acme/upstream.git (fetch)
+upstream\tgit@github.com:acme/upstream.git (push)
+";
+        let remotes = parse_remote_v(sample);
+        assert_eq!(remotes.len(), 2);
+        assert_eq!(remotes[0].name, "origin");
+        assert_eq!(
+            remotes[0].fetch_url,
+            "https://github.com/acme/demo.git"
+        );
+        assert_eq!(remotes[0].push_url, "https://github.com/acme/demo.git");
+        assert_eq!(remotes[1].name, "upstream");
+        assert!(remotes[1].fetch_url.starts_with("git@"));
+    }
+
+    #[test]
+    fn validates_remote_names_and_urls() {
+        assert_eq!(validate_remote_name("origin").unwrap(), "origin");
+        assert!(validate_remote_name("bad/name").is_err());
+        assert!(validate_remote_name("-x").is_err());
+        assert_eq!(
+            validate_remote_url("https://github.com/a/b.git").unwrap(),
+            "https://github.com/a/b.git"
+        );
+        assert!(validate_remote_url("has space").is_err());
+        assert!(validate_remote_url("").is_err());
     }
 }
