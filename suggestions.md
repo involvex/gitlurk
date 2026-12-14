@@ -49,17 +49,17 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 
 ### v0.2.2 — GitHub & platform depth
 
-| #   | Item                             | Effort | Anchor (proof it's doable)                                                        | Caveat                                                            |
-| --- | -------------------------------- | ------ | --------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 9   | Issue list / create / close — ✅ DONE | M | `github:list-issues`/`create-issue`/`update-issue` + Issues panel / Create issue dialog | Assignees/milestones/labels on issues still deferred |
-| 12  | List forks + create PR from fork | M      | `dev:gh-repo-fork`/`sync`, `github:create-pr {head,base}` exist                   | Need `github:list-forks` and owner/head override support          |
-| 17  | Read-only visual branch graph    | M      | `CommitGraphRow` + `lib/graph-layout.ts` + `git log --graph` exist                | **Defer drag-and-drop merge/rebase**                              |
-| 19  | AI review of staged changes      | M      | `ai.rs` + `git:diff`/`git:show` + `build_diff_summary`                            | Render findings beside `DiffPanel`; advisory only                 |
-| 35  | Cross-repo name/commit search    | M      | `RepoEntry` store + `git:log` per repo; Discover remote search exists             | **Full-text code search deferred**                                |
-| 51  | Tray notification deep links     | M      | `dispatcher.openNotification` + `parseGitHubPullUrl` + tray-action handling exist | OS notification click needs Tauri v2 API verification             |
-| 30  | Secret scanning (advisory)       | S–M    | Staged diff text available via `git:diff`; commit flow has confirm points         | Regex-based advisory scanner; avoid false-certainty claims        |
-| 22  | Git hooks management             | M      | `dev:git-config-set core.hooksPath` + `fs:read-file` exist                        | **Do not relax `fs:write-file` blindly**; add scoped hook channel |
-| 49  | Drag & drop folder open          | M      | `dispatcher.openLocalRepo` + `git:is-repo` exist                                  | Tauri v2 `DataTransfer` file-path behavior needs verification     |
+| #   | Item                                  | Effort | Anchor (proof it's doable)                                                              | Caveat                                                            |
+| --- | ------------------------------------- | ------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 9   | Issue list / create / close — ✅ DONE | M      | `github:list-issues`/`create-issue`/`update-issue` + Issues panel / Create issue dialog | Assignees/milestones/labels on issues still deferred              |
+| 12  | List forks + create PR from fork      | M      | `dev:gh-repo-fork`/`sync`, `github:create-pr {head,base}` exist                         | Need `github:list-forks` and owner/head override support          |
+| 17  | Read-only visual branch graph         | M      | `CommitGraphRow` + `lib/graph-layout.ts` + `git log --graph` exist                      | **Defer drag-and-drop merge/rebase**                              |
+| 19  | AI review of staged changes           | M      | `ai.rs` + `git:diff`/`git:show` + `build_diff_summary`                                  | Render findings beside `DiffPanel`; advisory only                 |
+| 35  | Cross-repo name/commit search         | M      | `RepoEntry` store + `git:log` per repo; Discover remote search exists                   | **Full-text code search deferred**                                |
+| 51  | Tray notification deep links          | M      | `dispatcher.openNotification` + `parseGitHubPullUrl` + tray-action handling exist       | OS notification click needs Tauri v2 API verification             |
+| 30  | Secret scanning (advisory)            | S–M    | Staged diff text available via `git:diff`; commit flow has confirm points               | Regex-based advisory scanner; avoid false-certainty claims        |
+| 22  | Git hooks management                  | M      | `dev:git-config-set core.hooksPath` + `fs:read-file` exist                              | **Do not relax `fs:write-file` blindly**; add scoped hook channel |
+| 49  | Drag & drop folder open               | M      | `dispatcher.openLocalRepo` + `git:is-repo` exist                                        | Tauri v2 `DataTransfer` file-path behavior needs verification     |
 
 ### Deferred / blocked (not in v0.2.x)
 
