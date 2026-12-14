@@ -4,11 +4,12 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Now
 
-- [ ] First v0.2.2 row in `suggestions.md` (Issue list / create / close)
+- [ ] Next v0.2.2 row in `suggestions.md` (List forks + create PR from fork)
 
 ## Later
 
 - [ ] Partner Center Store resubmit — **blocked** until Authenticode (SHA256 Trusted Root) exists; do not resubmit unsigned `latest.msi`; do not convert to MSIX (see `docs/ms-store.md`)
+- [ ] Share issue list / create / close: free announcement draft in SHARE.md
 - [ ] Share Git LFS status / install / track: free announcement draft in SHARE.md
 - [ ] Share AI Git help dialog: free announcement draft in SHARE.md
 - [ ] Share AI PR description generation: free announcement draft in SHARE.md
@@ -37,6 +38,7 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Done
 
+- [x] #9 Issue list / create / close — `github:list-issues`/`create-issue`/`update-issue`; right-rail Issues panel + Create issue dialog
 - [x] #24 Git LFS status / install / track — `git:lfs-status`/`install`/`track`; Branch panel LFS section
 - [x] #21 AI Git help dialog — `ai:git-help` + command palette dialog (explain only)
 - [x] #20 AI PR description generation — `ai:generate-pr-description` from `base...head`; Create PR dialog button

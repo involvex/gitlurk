@@ -1341,6 +1341,177 @@ pub fn github_list_labels(
     Ok(serde_json::json!({ "labels": labels }))
 }
 
+fn github_repos_url(
+    owner: &str,
+    repo: &str,
+    rest: &[&str],
+    query: &[(&str, &str)],
+) -> Result<reqwest::Url, String> {
+    let mut url =
+        reqwest::Url::parse("https://api.github.com").map_err(|e| e.to_string())?;
+    {
+        let mut segments = url
+            .path_segments_mut()
+            .map_err(|_| "GitHub API base URL cannot be a base".to_string())?;
+        segments.push("repos");
+        segments.push(owner);
+        segments.push(repo);
+        for part in rest {
+            segments.push(part);
+        }
+    }
+    if !query.is_empty() {
+        let mut pairs = url.query_pairs_mut();
+        for (key, value) in query {
+            pairs.append_pair(key, value);
+        }
+    }
+    Ok(url)
+}
+
+#[derive(Deserialize)]
+struct IssueItem {
+    number: u64,
+    title: String,
+    html_url: String,
+    state: String,
+    user: Option<PullRequestUser>,
+    /// Present when the Issues API row is actually a pull request.
+    #[serde(default)]
+    pull_request: Option<serde_json::Value>,
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn github_list_issues(
+    app_state: State<'_, AppState>,
+    owner: String,
+    repo: String,
+    state: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let filter = state
+        .as_deref()
+        .unwrap_or("open")
+        .trim()
+        .to_lowercase();
+    if !matches!(filter.as_str(), "open" | "closed" | "all") {
+        return Err("state must be open, closed, or all".into());
+    }
+
+    let token = require_token(&app_state)?;
+    let url = github_repos_url(
+        &owner,
+        &repo,
+        &["issues"],
+        &[("state", filter.as_str()), ("per_page", "50")],
+    )?;
+    let client = github_client();
+    let request = auth_headers(client.get(url), Some(&token));
+    let response = request.send().map_err(|e| e.to_string())?;
+    if !response.status().is_success() {
+        let status = response.status();
+        let detail = response.text().unwrap_or_default();
+        return Err(github_api_error("List issues failed", status, &detail));
+    }
+
+    let items: Vec<IssueItem> = response.json().map_err(|e| e.to_string())?;
+    let issues: Vec<serde_json::Value> = items
+        .into_iter()
+        .filter(|item| item.pull_request.is_none())
+        .map(|issue| {
+            serde_json::json!({
+                "number": issue.number,
+                "title": issue.title,
+                "url": issue.html_url,
+                "state": issue.state,
+                "user": issue
+                    .user
+                    .map(|u| u.login)
+                    .unwrap_or_else(|| "unknown".into()),
+            })
+        })
+        .collect();
+
+    Ok(serde_json::json!({ "issues": issues }))
+}
+
+#[derive(Deserialize)]
+struct CreatedIssue {
+    number: u64,
+    title: String,
+    html_url: String,
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn github_create_issue(
+    state: State<'_, AppState>,
+    owner: String,
+    repo: String,
+    title: String,
+    body: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let trimmed = title.trim();
+    if trimmed.is_empty() {
+        return Err("Issue title is required".into());
+    }
+
+    let token = require_token(&state)?;
+    let url = github_repos_url(&owner, &repo, &["issues"], &[])?;
+    let client = github_client();
+    let payload = serde_json::json!({
+        "title": trimmed,
+        "body": body.unwrap_or_default(),
+    });
+    let request = auth_headers(client.post(url).json(&payload), Some(&token));
+    let response = request.send().map_err(|e| e.to_string())?;
+    if !response.status().is_success() {
+        let status = response.status();
+        let detail = response.text().unwrap_or_default();
+        return Err(github_api_error("Create issue failed", status, &detail));
+    }
+
+    let issue: CreatedIssue = response.json().map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({
+        "number": issue.number,
+        "title": issue.title,
+        "url": issue.html_url,
+    }))
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn github_update_issue(
+    app_state: State<'_, AppState>,
+    owner: String,
+    repo: String,
+    number: u64,
+    state: String,
+) -> Result<serde_json::Value, String> {
+    let next_state = state.trim().to_lowercase();
+    if next_state != "open" && next_state != "closed" {
+        return Err("state must be open or closed".into());
+    }
+
+    let token = require_token(&app_state)?;
+    let number_str = number.to_string();
+    let url = github_repos_url(&owner, &repo, &["issues", &number_str], &[])?;
+    let client = github_client();
+    let payload = serde_json::json!({ "state": next_state });
+    let request = auth_headers(client.patch(url).json(&payload), Some(&token));
+    let response = request.send().map_err(|e| e.to_string())?;
+    if !response.status().is_success() {
+        let status = response.status();
+        let detail = response.text().unwrap_or_default();
+        return Err(github_api_error("Update issue failed", status, &detail));
+    }
+
+    let issue: IssueItem = response.json().map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({
+        "number": issue.number,
+        "state": issue.state,
+        "title": issue.title,
+        "url": issue.html_url,
+    }))
+}
+
 fn urlencoding_lite(s: &str) -> String {
     let mut out = String::with_capacity(s.len() * 2);
     for b in s.bytes() {

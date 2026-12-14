@@ -209,6 +209,24 @@ export interface IpcChannels {
   'auth:get-token': Record<string, never>;
   'auth:logout': Record<string, never>;
   'github:list-prs': { owner: string; repo: string };
+  'github:list-issues': {
+    owner: string;
+    repo: string;
+    /** Defaults to open. Closed/all supported for close/reopen flows. */
+    state?: 'open' | 'closed' | 'all';
+  };
+  'github:create-issue': {
+    owner: string;
+    repo: string;
+    title: string;
+    body?: string;
+  };
+  'github:update-issue': {
+    owner: string;
+    repo: string;
+    number: number;
+    state: 'open' | 'closed';
+  };
   'github:list-notifications': { all?: boolean };
   'github:mark-notification-read': { id: string };
   'github:list-feed': Record<string, never>;
@@ -595,6 +613,26 @@ export interface IpcResponses {
       state: string;
       user: string;
     }>;
+  };
+  'github:list-issues': {
+    issues: Array<{
+      number: number;
+      title: string;
+      url: string;
+      state: string;
+      user: string;
+    }>;
+  };
+  'github:create-issue': {
+    number: number;
+    title: string;
+    url: string;
+  };
+  'github:update-issue': {
+    number: number;
+    state: string;
+    title: string;
+    url: string;
   };
   'github:list-notifications': {
     notifications: Array<{

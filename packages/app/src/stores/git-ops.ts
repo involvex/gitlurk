@@ -16,6 +16,16 @@ export interface PullRequest {
   user: string;
 }
 
+export interface IssueItem {
+  number: number;
+  title: string;
+  url: string;
+  state: string;
+  user: string;
+}
+
+export type IssueListState = 'open' | 'closed';
+
 export type PullRequestDetail = IpcResponses['github:get-pr'];
 export type PullRequestFile = IpcResponses['github:pr-files']['files'][number];
 export type PullRequestReview =
@@ -62,6 +72,8 @@ export interface GitOpsSlice {
   branches: string[];
   currentBranch: string;
   pulls: PullRequest[];
+  issues: IssueItem[];
+  issueListState: IssueListState;
   activePullNumber: number | null;
   activePullOwner: string | null;
   activePullRepo: string | null;
@@ -115,6 +127,8 @@ export interface GitOpsSlice {
   setStatus: (status: GitStatus | null) => void;
   setBranches: (branches: string[], current: string) => void;
   setPulls: (pulls: PullRequest[]) => void;
+  setIssues: (issues: IssueItem[]) => void;
+  setIssueListState: (issueListState: IssueListState) => void;
   setActivePull: (
     number: number | null,
     owner?: string | null,
@@ -174,6 +188,8 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
   branches: [],
   currentBranch: '',
   pulls: [],
+  issues: [],
+  issueListState: 'open',
   activePullNumber: null,
   activePullOwner: null,
   activePullRepo: null,
@@ -223,6 +239,8 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
   setStatus: (status) => set({ status }),
   setBranches: (branches, current) => set({ branches, currentBranch: current }),
   setPulls: (pulls) => set({ pulls }),
+  setIssues: (issues) => set({ issues }),
+  setIssueListState: (issueListState) => set({ issueListState }),
   setActivePull: (number, owner = null, repo = null) =>
     set({
       activePullNumber: number,

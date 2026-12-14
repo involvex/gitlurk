@@ -331,6 +331,7 @@ See [ROADMAP.md](ROADMAP.md) (`## Now` is the next shippable item). Feature back
 - Submodules: `git:submodule-status`/`init`/`update` (status prefix parse; Init = `update --init`); Branch panel list + Init/Update all or per path.
 - Git LFS: `git:lfs-status`/`install`/`track` (external `git-lfs`; missing → `installed: false`); Branch panel status + Track pattern; no migrate.
 - AI Git help: `ai:git-help` explain-only dialog from command palette. AI PR description: `ai:generate-pr-description` from truncated `base...head` via Create PR dialog.
+- Issues: `github:list-issues`/`create-issue`/`update-issue` (list drops PR rows); right-rail Issues panel Open/Closed + Create issue dialog; assignees/milestones/labels deferred.
 - Branch cleanup: `git:branch-cleanup-candidates` (merged + upstream-gone) and `git:branch-delete`; never deletes current/main/master.
 - Plugin `contributes.commands` are listed by `plugins:list-installed` and invoked only if declared; host sends one JSON line on stdin to `bun` + plugin `main`.
 - Diff/merge presets live in `@gitlurk/shared` (`diffMergePresets`); Apply writes global git config. GPG signing toggles use `dev:git-config-get/set` only (no keyring IPC yet).

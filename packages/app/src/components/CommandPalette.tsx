@@ -232,6 +232,20 @@ export function CommandPalette() {
         run: () => useAppStore.getState().setShowCreatePrDialog(true),
       },
       {
+        id: 'create-issue',
+        label: 'Create issue',
+        group: 'GitHub',
+        keywords: 'issue bug ticket',
+        run: () => useAppStore.getState().setShowCreateIssueDialog(true),
+      },
+      {
+        id: 'refresh-issues',
+        label: 'Refresh issues',
+        group: 'GitHub',
+        keywords: 'issue list github',
+        run: () => void dispatcher.refreshIssues(),
+      },
+      {
         id: 'git-help',
         label: 'AI Git help',
         group: 'AI',
