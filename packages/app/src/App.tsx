@@ -7,10 +7,12 @@ import { ReposDashboardView } from './components/ReposDashboardView';
 import { DiscoverView } from './components/DiscoverView';
 import { CloneDialog } from './components/CloneDialog';
 import { CreatePrDialog } from './components/CreatePrDialog';
+import { CreateIssueDialog } from './components/CreateIssueDialog';
 import { GitHelpDialog } from './components/GitHelpDialog';
 import { BranchPanel } from './components/BranchPanel';
 import { StashPanel } from './components/StashPanel';
 import { PullRequestPanel } from './components/PullRequestPanel';
+import { IssuesPanel } from './components/IssuesPanel';
 import { PrDetailView } from './components/PrDetailView';
 import { TerminalPane } from './components/TerminalPane';
 import { PluginsPanel } from './components/PluginsPanel';
@@ -280,6 +282,7 @@ export function App() {
                         <BranchPanel />
                         <StashPanel />
                         <PullRequestPanel />
+                        <IssuesPanel />
                       </>
                     )}
                   </div>
@@ -293,6 +296,7 @@ export function App() {
       </div>
       <CloneDialog />
       <CreatePrDialog />
+      <CreateIssueDialog />
       <GitHelpDialog />
       <AuthDialog />
       <SettingsDialog />

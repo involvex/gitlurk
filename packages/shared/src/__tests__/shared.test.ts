@@ -569,3 +569,61 @@ describe('github PR lifecycle channels', () => {
     expect(updateRes.number).toBe(1);
   });
 });
+
+describe('github issue channels', () => {
+  test('declares list/create/update issue request/response shapes', () => {
+    const listChannel: IpcChannel = 'github:list-issues';
+    const createChannel: IpcChannel = 'github:create-issue';
+    const updateChannel: IpcChannel = 'github:update-issue';
+    expect(listChannel).toBe('github:list-issues');
+    expect(createChannel).toBe('github:create-issue');
+    expect(updateChannel).toBe('github:update-issue');
+
+    const listReq = {
+      owner: 'o',
+      repo: 'r',
+      state: 'closed',
+    } satisfies IpcChannels['github:list-issues'];
+    const listRes = {
+      issues: [
+        {
+          number: 7,
+          title: 'Bug',
+          url: 'https://github.com/o/r/issues/7',
+          state: 'open',
+          user: 'alice',
+        },
+      ],
+    } satisfies IpcResponses['github:list-issues'];
+    const createReq = {
+      owner: 'o',
+      repo: 'r',
+      title: 'New issue',
+      body: 'Details',
+    } satisfies IpcChannels['github:create-issue'];
+    const createRes = {
+      number: 8,
+      title: 'New issue',
+      url: 'https://github.com/o/r/issues/8',
+    } satisfies IpcResponses['github:create-issue'];
+    const updateReq = {
+      owner: 'o',
+      repo: 'r',
+      number: 8,
+      state: 'closed',
+    } satisfies IpcChannels['github:update-issue'];
+    const updateRes = {
+      number: 8,
+      state: 'closed',
+      title: 'New issue',
+      url: 'https://github.com/o/r/issues/8',
+    } satisfies IpcResponses['github:update-issue'];
+
+    expect(listReq.state).toBe('closed');
+    expect(listRes.issues[0]?.number).toBe(7);
+    expect(createReq.title).toBe('New issue');
+    expect(createRes.number).toBe(8);
+    expect(updateReq.state).toBe('closed');
+    expect(updateRes.state).toBe('closed');
+  });
+});

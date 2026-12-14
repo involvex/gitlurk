@@ -51,7 +51,7 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 
 | #   | Item                             | Effort | Anchor (proof it's doable)                                                        | Caveat                                                            |
 | --- | -------------------------------- | ------ | --------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 9   | Issue list / create / close      | M      | `github.rs` has reqwest + auth headers; issue labels endpoint already used        | Add REST commands/channels + Discover/Issues UI                   |
+| 9   | Issue list / create / close — ✅ DONE | M | `github:list-issues`/`create-issue`/`update-issue` + Issues panel / Create issue dialog | Assignees/milestones/labels on issues still deferred |
 | 12  | List forks + create PR from fork | M      | `dev:gh-repo-fork`/`sync`, `github:create-pr {head,base}` exist                   | Need `github:list-forks` and owner/head override support          |
 | 17  | Read-only visual branch graph    | M      | `CommitGraphRow` + `lib/graph-layout.ts` + `git log --graph` exist                | **Defer drag-and-drop merge/rebase**                              |
 | 19  | AI review of staged changes      | M      | `ai.rs` + `git:diff`/`git:show` + `build_diff_summary`                            | Render findings beside `DiffPanel`; advisory only                 |
@@ -179,7 +179,7 @@ Currently PRs are only listed. Add a "Create PR" flow:
 
 > Implemented `CreatePrDialog.tsx` + `github:create-pr` with optional reviewers (`github:request-reviewers`) and labels (`github:set-pr-labels` / `github:list-labels`). Opens the new PR in the in-app detail view after create.
 
-### 9. Issue Management — ❌ NOT STARTED
+### 9. Issue Management — 🟡 PARTIAL
 
 **Priority: High** | **Complexity: Medium**
 
@@ -189,6 +189,9 @@ Add issue tracking integration:
 - Create new issues
 - Assign labels, milestones, and assignees
 - Close/reopen issues
+
+> **Have:** `github:list-issues` (filters out PRs), `github:create-issue`, `github:update-issue` close/reopen; right-rail Issues panel with Open/Closed toggle + Create issue dialog.
+> **Missing:** assignees, milestones, and label assignment on issues.
 
 ### 10. GitHub Actions Workflow Viewer — ✅ DONE
 

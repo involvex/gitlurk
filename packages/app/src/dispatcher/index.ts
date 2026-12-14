@@ -1034,6 +1034,7 @@ export const dispatcher = {
     await dispatcher.refreshStatus();
     await dispatcher.refreshBranches();
     await dispatcher.refreshPullRequests();
+    await dispatcher.refreshIssues();
   },
 
   async cloneRepo(
@@ -1133,6 +1134,7 @@ export const dispatcher = {
       await dispatcher.refreshStatus();
       await dispatcher.refreshBranches();
       await dispatcher.refreshPullRequests();
+      await dispatcher.refreshIssues();
       getStore().showToast('Repository cloned successfully');
     } catch (error) {
       getStore().setError(
@@ -1151,11 +1153,14 @@ export const dispatcher = {
     getStore().setCommitLogFile(null);
     getStore().setSelectedCommitSha(null);
     getStore().setCommitDiff(null);
+    getStore().setIssues([]);
+    getStore().setIssueListState('open');
     await persistRepos();
     await syncRepoWatcher(path);
     await dispatcher.refreshStatus();
     await dispatcher.refreshBranches();
     await dispatcher.refreshPullRequests();
+    await dispatcher.refreshIssues();
     await dispatcher.refreshStashes();
     await dispatcher.refreshTags();
     await dispatcher.refreshCommitLog();
@@ -1459,6 +1464,119 @@ export const dispatcher = {
       getStore().setPulls(pulls);
     } catch {
       getStore().setPulls([]);
+    }
+  },
+
+  async refreshIssues() {
+    const path = getStore().activeRepoPath;
+    if (!path) return;
+
+    try {
+      const { url: originResult } = await ipcInvoke('git:get-remote-origin', {
+        path,
+      });
+      if (!originResult) {
+        getStore().setIssues([]);
+        return;
+      }
+
+      const parsed = parseGitHubRemoteUrl(originResult);
+      if (!parsed) {
+        getStore().setIssues([]);
+        return;
+      }
+
+      const state = getStore().issueListState;
+      const { issues } = await ipcInvoke('github:list-issues', {
+        ...parsed,
+        state,
+      });
+      getStore().setIssues(issues);
+    } catch {
+      getStore().setIssues([]);
+    }
+  },
+
+  async setIssueListState(state: 'open' | 'closed') {
+    getStore().setIssueListState(state);
+    await dispatcher.refreshIssues();
+  },
+
+  async createIssue(input: { title: string; body?: string }) {
+    const path = getStore().activeRepoPath;
+    if (!path) {
+      getStore().setError('No active repository');
+      return null;
+    }
+    getStore().setGitOpLoading(true);
+    getStore().setError(null);
+    try {
+      const { url } = await ipcInvoke('git:get-remote-origin', { path });
+      if (!url) {
+        throw new Error('No GitHub remote configured');
+      }
+      const parsed = parseGitHubRemoteUrl(url);
+      if (!parsed) {
+        throw new Error('Remote is not a GitHub repository');
+      }
+      const issue = await ipcInvoke('github:create-issue', {
+        owner: parsed.owner,
+        repo: parsed.repo,
+        title: input.title,
+        body: input.body,
+      });
+      getStore().setShowCreateIssueDialog(false);
+      getStore().showToast(`Created issue #${issue.number}`);
+      if (getStore().issueListState !== 'open') {
+        getStore().setIssueListState('open');
+      }
+      await dispatcher.refreshIssues();
+      return issue;
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Failed to create issue',
+      );
+      return null;
+    } finally {
+      getStore().setGitOpLoading(false);
+    }
+  },
+
+  async updateIssue(input: { number: number; state: 'open' | 'closed' }) {
+    const path = getStore().activeRepoPath;
+    if (!path) {
+      getStore().setError('No active repository');
+      return;
+    }
+    getStore().setGitOpLoading(true);
+    getStore().setError(null);
+    try {
+      const { url } = await ipcInvoke('git:get-remote-origin', { path });
+      if (!url) {
+        throw new Error('No GitHub remote configured');
+      }
+      const parsed = parseGitHubRemoteUrl(url);
+      if (!parsed) {
+        throw new Error('Remote is not a GitHub repository');
+      }
+      const result = await ipcInvoke('github:update-issue', {
+        owner: parsed.owner,
+        repo: parsed.repo,
+        number: input.number,
+        state: input.state,
+      });
+      const toast =
+        input.state === 'closed'
+          ? `Closed issue #${result.number}`
+          : `Reopened issue #${result.number}`;
+      getStore().showToast(toast);
+      await dispatcher.refreshIssues();
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Failed to update issue',
+      );
+    } finally {
+      getStore().setGitOpLoading(false);
     }
   },
 

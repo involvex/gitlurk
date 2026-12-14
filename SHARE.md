@@ -6,6 +6,8 @@ Windows Git users and GitHub Desktop alternatives who review PRs in-app.
 
 ## Announcement
 
+GitLurk Desktop now lists GitHub **Issues** for the active repo in the right rail (Open / Closed). Create an issue from the panel or command palette, close or reopen in-app, and open the GitHub page from the title.
+
 GitLurk Desktop History can load older commits beyond the first page. Use **Load older** at the bottom of the History list to grow the branch graph in place (same topology prefix, up to 2000 commits).
 
 On pull request diffs, line comments now support **Suggest change**: it inserts a GitHub ```suggestion fence seeded from the patch line so reviewers can propose an edit without leaving the app.
