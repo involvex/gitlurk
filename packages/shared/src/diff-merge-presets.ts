@@ -47,14 +47,14 @@ export function diffMergePresets(): DiffMergePreset[] {
       ),
     },
     {
-      id: 'cursor',
-      label: 'Cursor',
-      description: 'cursor --wait --diff / --merge',
-      externalToolId: 'cursor',
+      id: 'grok-build',
+      label: 'Grok Build',
+      description: 'grok-build --wait --diff / --merge',
+      externalToolId: 'grok-build',
       gitConfig: toolConfigs(
-        'cursor',
-        'cursor --wait --diff "$LOCAL" "$REMOTE"',
-        'cursor --wait --merge "$REMOTE" "$LOCAL" "$BASE" "$MERGED"',
+        'grok-build',
+        'grok-build --wait --diff "$LOCAL" "$REMOTE"',
+        'grok-build --wait --merge "$REMOTE" "$LOCAL" "$BASE" "$MERGED"',
       ),
     },
     {

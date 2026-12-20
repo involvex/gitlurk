@@ -311,6 +311,6 @@ mod tests {
         assert!(looks_like_document_command("foo.ts"));
         assert!(looks_like_document_command(r"D:\a\b.rs"));
         assert!(!looks_like_document_command("code"));
-        assert!(!looks_like_document_command("cursor.cmd"));
+        assert!(!looks_like_document_command("grok-build.cmd"));
     }
 }

@@ -14,7 +14,7 @@ export type ExternalTool = {
 
 export const BUILTIN_TOOL_IDS = [
   'vscode',
-  'cursor',
+  'grok-build',
   'antigravity',
   'origin-wsl',
   'wsl',
@@ -33,12 +33,12 @@ export function defaultExternalTools(): ExternalTool[] {
       builtin: true,
     },
     {
-      id: 'cursor',
-      label: 'Open in Cursor',
+      id: 'grok-build',
+      label: 'Open in Grok Build',
       enabled: false,
       targets: ['repo', 'file'],
       kind: 'native',
-      command: 'cursor',
+      command: 'grok-build',
       args: ['{path}'],
       builtin: true,
     },
