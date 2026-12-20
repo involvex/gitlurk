@@ -7,6 +7,26 @@ export type UrlAction =
 
 const ALLOWED_HOSTS = new Set(['github.com', 'www.github.com']);
 
+/**
+ * Undo the percent-encoding `buildOpenRepoUrl` applies, plus one extra layer
+ * a browser may add. `URL.pathname` keeps escapes intact, so a single
+ * `decodeURIComponent` is not enough for a double-encoded link.
+ */
+function decodePayload(rawPath: string): string {
+  let current = rawPath.replace(/^\//, '');
+  for (let i = 0; i < 3; i += 1) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(current);
+    } catch {
+      break;
+    }
+    if (decoded === current) break;
+    current = decoded;
+  }
+  return current;
+}
+
 export function parseAppUrl(raw: string): UrlAction {
   try {
     const u = new URL(raw);
@@ -23,7 +43,7 @@ export function parseAppUrl(raw: string): UrlAction {
     }
 
     if (u.host === 'openRepo') {
-      const repoPath = decodeURIComponent(u.pathname.replace(/^\//, ''));
+      const repoPath = decodePayload(u.pathname);
       const branch = u.searchParams.get('branch') ?? undefined;
       const parsedRepoUrl = repoPath.split('?')[0] ?? repoPath;
 
@@ -40,13 +60,13 @@ export function parseAppUrl(raw: string): UrlAction {
     }
 
     if (u.host === 'openLocalRepo') {
-      const path = decodeURIComponent(u.pathname.replace(/^\//, ''));
+      const path = decodePayload(u.pathname);
       const branch = u.searchParams.get('branch') ?? undefined;
       return { type: 'openLocalRepo', path, branch };
     }
 
     if (u.host === 'cloneRepo') {
-      const url = decodeURIComponent(u.pathname.replace(/^\//, ''));
+      const url = decodePayload(u.pathname);
       try {
         const host = new URL(url).hostname;
         if (!ALLOWED_HOSTS.has(host)) {

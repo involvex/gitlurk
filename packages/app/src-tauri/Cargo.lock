@@ -1527,6 +1527,7 @@ dependencies = [
  "dotenvy",
  "keyring",
  "notify",
+ "percent-encoding",
  "portable-pty",
  "reqwest 0.12.28",
  "serde",

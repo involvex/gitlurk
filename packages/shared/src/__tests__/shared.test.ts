@@ -51,6 +51,56 @@ describe('parseAppUrl', () => {
       expect(action.branch).toBe('main');
     }
   });
+
+  test('parses percent-encoded payload', () => {
+    const action = parseAppUrl(
+      'gitlurk://openRepo/https%3A%2F%2Fgithub.com%2Fanomalyco%2Fblood.git',
+    );
+    expect(action).toEqual({
+      type: 'openRepo',
+      url: 'https://github.com/anomalyco/blood.git',
+      branch: undefined,
+    });
+  });
+
+  test('parses double-encoded payload', () => {
+    const action = parseAppUrl(
+      'gitlurk://openRepo/https%253A%252F%252Fgithub.com%252Fowner%252Frepo',
+    );
+    expect(action).toEqual({
+      type: 'openRepo',
+      url: 'https://github.com/owner/repo',
+      branch: undefined,
+    });
+  });
+
+  test('parses percent-encoded clone payload', () => {
+    const action = parseAppUrl(
+      'gitlurk://cloneRepo/https%3A%2F%2Fgithub.com%2Fanomalyco%2Fblood.git',
+    );
+    expect(action).toEqual({
+      type: 'clone',
+      url: 'https://github.com/anomalyco/blood.git',
+    });
+  });
+
+  test('parses percent-encoded local repo path', () => {
+    const action = parseAppUrl(
+      'gitlurk://openLocalRepo/D%3A%5Crepos%5Cmy%20repo',
+    );
+    expect(action).toEqual({
+      type: 'openLocalRepo',
+      path: 'D:\\repos\\my repo',
+      branch: undefined,
+    });
+  });
+
+  test('rejects percent-encoded non-github host', () => {
+    const action = parseAppUrl(
+      'gitlurk://openRepo/https%3A%2F%2Fevil.example%2Fowner%2Frepo',
+    );
+    expect(action.type).toBe('unknown');
+  });
 });
 
 describe('parseGitHubRemoteUrl', () => {

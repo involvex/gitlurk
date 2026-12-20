@@ -39,6 +39,7 @@ uuid = { version = "1", features = ["v4"] }
 tiny_http = "0.12"
 portable-pty = "0.8"
 url = "2"
+percent-encoding = "2"
 dotenvy = "0.15"
 xcap = "0.4"
 
