@@ -151,12 +151,12 @@ describe('external tools', () => {
   test('toolsForTarget filters enabled tools', () => {
     const tools = defaultExternalTools();
     tools.find((t) => t.id === 'vscode')!.enabled = true;
-    tools.find((t) => t.id === 'cursor')!.enabled = true;
+    tools.find((t) => t.id === 'grok-build')!.enabled = true;
     tools.find((t) => t.id === 'origin-wsl')!.enabled = true;
     tools.find((t) => t.id === 'vscode')!.enabled = false;
     const repo = toolsForTarget(tools, 'repo');
     expect(repo.some((t) => t.id === 'vscode')).toBe(false);
-    expect(repo.some((t) => t.id === 'cursor')).toBe(true);
+    expect(repo.some((t) => t.id === 'grok-build')).toBe(true);
     expect(repo.some((t) => t.id === 'origin-wsl')).toBe(true);
     const file = toolsForTarget(tools, 'file');
     expect(file.some((t) => t.id === 'origin-wsl')).toBe(false);
