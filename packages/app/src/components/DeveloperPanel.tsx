@@ -67,6 +67,12 @@ export function DeveloperPanel() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [forkParent, setForkParent] = useState<string | null>(null);
+  const [forks, setForks] = useState<
+    Array<{ fullName: string; url: string; defaultBranch: string }>
+  >([]);
+  const [forksLoaded, setForksLoaded] = useState(false);
+  const username = useAppStore((s) => s.username);
 
   const repoPath =
     gitScope === 'local' && activeRepoPath ? activeRepoPath : undefined;
@@ -293,6 +299,40 @@ export function DeveloperPanel() {
           </div>
         )}
 
+        {!ghInstalled && activeRepoPath ? (
+          <div className="mt-3">
+            <button
+              type="button"
+              disabled={busy || !username}
+              onClick={() =>
+                void runAction('Forks listed', async () => {
+                  const result = await dispatcher.listForks();
+                  if (!result) {
+                    throw new Error('Could not list forks');
+                  }
+                  setForkParent(`${result.owner}/${result.repo}`);
+                  setForks(
+                    result.forks.map((fork) => ({
+                      fullName: fork.fullName,
+                      url: fork.url,
+                      defaultBranch: fork.defaultBranch,
+                    })),
+                  );
+                  setForksLoaded(true);
+                })
+              }
+              title={
+                username
+                  ? 'List your forks of the parent repository'
+                  : 'Sign in to GitHub to list forks'
+              }
+              className="rounded border border-border px-2 py-1 text-xs hover:bg-surface-elevated disabled:opacity-50"
+            >
+              List forks
+            </button>
+          </div>
+        ) : null}
+
         {ghInstalled ? (
           <div className="mt-3 flex flex-wrap gap-2">
             <button
@@ -333,6 +373,67 @@ export function DeveloperPanel() {
             >
               Sync fork
             </button>
+            <button
+              type="button"
+              disabled={busy || !activeRepoPath || !username}
+              onClick={() =>
+                void runAction('Forks listed', async () => {
+                  const result = await dispatcher.listForks();
+                  if (!result) {
+                    throw new Error('Could not list forks');
+                  }
+                  setForkParent(`${result.owner}/${result.repo}`);
+                  setForks(
+                    result.forks.map((fork) => ({
+                      fullName: fork.fullName,
+                      url: fork.url,
+                      defaultBranch: fork.defaultBranch,
+                    })),
+                  );
+                  setForksLoaded(true);
+                })
+              }
+              title={
+                username
+                  ? 'List your forks of the parent repository'
+                  : 'Sign in to GitHub to list forks'
+              }
+              className="rounded border border-border px-2 py-1 text-xs hover:bg-surface-elevated disabled:opacity-50"
+            >
+              List forks
+            </button>
+          </div>
+        ) : null}
+
+        {forksLoaded ? (
+          <div className="mt-2 space-y-1 text-xs">
+            <p className="text-muted">
+              Your forks of {forkParent ?? 'this repository'}
+            </p>
+            {forks.length === 0 ? (
+              <p className="text-muted">No forks found for your account.</p>
+            ) : (
+              <ul className="space-y-1">
+                {forks.map((fork) => (
+                  <li key={fork.fullName}>
+                    <button
+                      type="button"
+                      className="text-accent hover:underline"
+                      onClick={() =>
+                        void dispatcher.openExternal(fork.url).catch(() => {
+                          useAppStore
+                            .getState()
+                            .setError('Could not open fork URL');
+                        })
+                      }
+                    >
+                      {fork.fullName}
+                    </button>
+                    <span className="text-muted"> · {fork.defaultBranch}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         ) : null}
 

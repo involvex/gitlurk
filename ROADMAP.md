@@ -4,7 +4,7 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Now
 
-- [ ] Next v0.2.2 row in `suggestions.md` (List forks + create PR from fork)
+- [ ] Next v0.2.2 row in `suggestions.md` (Read-only visual branch graph)
 
 ## Later
 
@@ -38,6 +38,7 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Done
 
+- [x] #12 List forks + create PR from fork — `github:list-forks` + Developer panel List forks; Create PR targets parent with `owner:branch` head
 - [x] #9 Issue list / create / close — `github:list-issues`/`create-issue`/`update-issue`; right-rail Issues panel + Create issue dialog
 - [x] #24 Git LFS status / install / track — `git:lfs-status`/`install`/`track`; Branch panel LFS section
 - [x] #21 AI Git help dialog — `ai:git-help` + command palette dialog (explain only)

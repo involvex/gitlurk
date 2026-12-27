@@ -4,6 +4,7 @@ All notable changes to GitLurk Desktop.
 
 ## [Unreleased]
 
+- feat(app): list forks and create pull requests from a fork into the parent repo
 - feat(git): Git LFS status, local install, and track patterns in Branch panel
 - feat(app): AI Git help dialog and AI PR description generation
 - feat(git): list, init, and update submodules from Branch panel
