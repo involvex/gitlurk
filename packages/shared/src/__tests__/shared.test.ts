@@ -677,3 +677,50 @@ describe('github issue channels', () => {
     expect(updateRes.state).toBe('closed');
   });
 });
+
+describe('github fork channels', () => {
+  test('declares list-forks and get-repo request/response shapes', () => {
+    const listChannel: IpcChannel = 'github:list-forks';
+    const repoChannel: IpcChannel = 'github:get-repo';
+    expect(listChannel).toBe('github:list-forks');
+    expect(repoChannel).toBe('github:get-repo');
+
+    const listReq = {
+      owner: 'upstream-owner',
+      repo: 'app',
+      limit: 50,
+    } satisfies IpcChannels['github:list-forks'];
+    const listRes = {
+      forks: [
+        {
+          fullName: 'alice/app',
+          owner: 'alice',
+          name: 'app',
+          url: 'https://github.com/alice/app',
+          cloneUrl: 'https://github.com/alice/app.git',
+          defaultBranch: 'main',
+          private: false,
+          updatedAt: '2026-12-01T00:00:00Z',
+        },
+      ],
+    } satisfies IpcResponses['github:list-forks'];
+    const repoReq = {
+      owner: 'alice',
+      repo: 'app',
+    } satisfies IpcChannels['github:get-repo'];
+    const repoRes = {
+      owner: 'alice',
+      repo: 'app',
+      fullName: 'alice/app',
+      fork: true,
+      parentOwner: 'upstream-owner',
+      parentRepo: 'app',
+      defaultBranch: 'main',
+    } satisfies IpcResponses['github:get-repo'];
+
+    expect(listReq.limit).toBe(50);
+    expect(listRes.forks[0]?.fullName).toBe('alice/app');
+    expect(repoReq.owner).toBe('alice');
+    expect(repoRes.parentOwner).toBe('upstream-owner');
+  });
+});

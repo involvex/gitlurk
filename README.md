@@ -29,7 +29,7 @@ Stage, unstage, and discard files — per-file, per-hunk, or in bulk. Commit, pu
 
 Connect your GitHub account to manage pull requests, notifications, and explore repositories without leaving the app.
 
-- **Pull Requests** — list, create, review diffs, leave line comments, approve or request changes, and merge/close/reopen in-app
+- **Pull Requests** — list, create (including from a fork into the parent repo), review diffs, leave line comments, approve or request changes, and merge/close/reopen in-app
 - **Notifications** — desktop toasts and in-app notification panel with mark-as-read
 - **Discover Hub** — activity feed, repository search, trending repos, and your repos
 - **Device Flow auth** — secure OAuth sign-in via GitHub.com, tokens stored in Windows Credential Manager
@@ -40,7 +40,7 @@ Watch CI runs live from the app. Stream logs in real time, fork repos, and creat
 
 - **Run list** — view recent workflow runs with status and workflow name
 - **Live log streaming** — watch a run in real time with output streamed to a dialog
-- **Fork & release** — fork repos and create GitHub releases from the developer panel
+- **Fork & release** — fork repos, list your forks, sync with upstream, and create GitHub releases from the developer panel
 
 ### AI Commit Messages
 

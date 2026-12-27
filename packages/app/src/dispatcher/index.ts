@@ -14,6 +14,11 @@ import {
 } from '../ipc/updater';
 import { matchesHotkey } from '../lib/hotkeys';
 import { formatPullActionError } from '../lib/pr-actions';
+import {
+  resolveForkListRepo,
+  resolvePullRequestTarget,
+  type PullRequestTarget,
+} from '../lib/fork-pr';
 import { useAppStore } from '../stores';
 import type { AiProvider } from '../stores/ui';
 import type { DiffKind } from '../stores/git-ops';
@@ -1580,6 +1585,145 @@ export const dispatcher = {
     }
   },
 
+  async loadActiveForkContext(): Promise<{
+    origin: { owner: string; repo: string } | null;
+    remotes: Array<{ name: string; fetchUrl: string; pushUrl: string }>;
+    repoInfo: {
+      fork: boolean;
+      parentOwner: string | null;
+      parentRepo: string | null;
+    } | null;
+    repoInfoError: boolean;
+  }> {
+    const path = getStore().activeRepoPath;
+    if (!path) {
+      return {
+        origin: null,
+        remotes: [],
+        repoInfo: null,
+        repoInfoError: false,
+      };
+    }
+    const [{ url }, { remotes }] = await Promise.all([
+      ipcInvoke('git:get-remote-origin', { path }),
+      ipcInvoke('git:remote-list', { path }),
+    ]);
+    const origin = url ? parseGitHubRemoteUrl(url) : null;
+    const mapped = remotes.map((remote) => ({
+      name: remote.name,
+      fetchUrl: remote.fetchUrl,
+      pushUrl: remote.pushUrl,
+    }));
+    if (!origin) {
+      return {
+        origin: null,
+        remotes: mapped,
+        repoInfo: null,
+        repoInfoError: false,
+      };
+    }
+    try {
+      const info = await ipcInvoke('github:get-repo', origin);
+      return {
+        origin,
+        remotes: mapped,
+        repoInfo: {
+          fork: info.fork,
+          parentOwner: info.parentOwner,
+          parentRepo: info.parentRepo,
+        },
+        repoInfoError: false,
+      };
+    } catch {
+      return {
+        origin,
+        remotes: mapped,
+        repoInfo: null,
+        repoInfoError: true,
+      };
+    }
+  },
+
+  async resolveActivePullRequestTarget(
+    branch: string,
+  ): Promise<PullRequestTarget> {
+    const ctx = await dispatcher.loadActiveForkContext();
+    return resolvePullRequestTarget({
+      origin: ctx.origin,
+      remotes: ctx.remotes,
+      branch,
+      repoInfo: ctx.repoInfo,
+    });
+  },
+
+  async listForks(): Promise<{
+    owner: string;
+    repo: string;
+    forks: Array<{
+      fullName: string;
+      owner: string;
+      name: string;
+      url: string;
+      cloneUrl: string;
+      defaultBranch: string;
+      private: boolean;
+      updatedAt: string;
+    }>;
+  } | null> {
+    if (!getStore().username) {
+      getStore().setError('Sign in to GitHub to list forks');
+      return null;
+    }
+    try {
+      const ctx = await dispatcher.loadActiveForkContext();
+      const parent = resolveForkListRepo({
+        origin: ctx.origin,
+        remotes: ctx.remotes,
+        repoInfo: ctx.repoInfo,
+      });
+      if (!parent) {
+        throw new Error('No GitHub remote configured');
+      }
+      const { forks } = await ipcInvoke('github:list-forks', {
+        owner: parent.owner,
+        repo: parent.repo,
+        limit: 100,
+      });
+      const username = getStore().username?.toLowerCase() ?? '';
+      const origin = ctx.origin;
+      const listed = [...forks];
+      if (
+        origin &&
+        username &&
+        origin.owner.toLowerCase() === username &&
+        (origin.owner.toLowerCase() !== parent.owner.toLowerCase() ||
+          origin.repo.toLowerCase() !== parent.repo.toLowerCase()) &&
+        !listed.some(
+          (fork) =>
+            fork.owner.toLowerCase() === origin.owner.toLowerCase() &&
+            fork.name.toLowerCase() === origin.repo.toLowerCase(),
+        )
+      ) {
+        listed.unshift({
+          fullName: `${origin.owner}/${origin.repo}`,
+          owner: origin.owner,
+          name: origin.repo,
+          url: `https://github.com/${origin.owner}/${origin.repo}`,
+          cloneUrl: `https://github.com/${origin.owner}/${origin.repo}.git`,
+          defaultBranch: 'main',
+          private: false,
+          updatedAt: '',
+        });
+      }
+      return { owner: parent.owner, repo: parent.repo, forks: listed };
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error ? error.message : 'Failed to list forks',
+      );
+      return null;
+    }
+  },
+
   async createPullRequest(input: {
     title: string;
     body?: string;
@@ -1597,20 +1741,15 @@ export const dispatcher = {
     getStore().setGitOpLoading(true);
     getStore().setError(null);
     try {
-      const { url } = await ipcInvoke('git:get-remote-origin', { path });
-      if (!url) {
-        throw new Error('No GitHub remote configured');
-      }
-      const parsed = parseGitHubRemoteUrl(url);
-      if (!parsed) {
-        throw new Error('Remote is not a GitHub repository');
-      }
+      const target = await dispatcher.resolveActivePullRequestTarget(
+        input.head,
+      );
       const pr = await ipcInvoke('github:create-pr', {
-        owner: parsed.owner,
-        repo: parsed.repo,
+        owner: target.owner,
+        repo: target.repo,
         title: input.title,
         body: input.body,
-        head: input.head,
+        head: target.head,
         base: input.base,
         draft: input.draft,
       });
@@ -1620,24 +1759,28 @@ export const dispatcher = {
       const labels = (input.labels ?? []).map((l) => l.trim()).filter(Boolean);
       if (reviewers.length > 0) {
         await ipcInvoke('github:request-reviewers', {
-          owner: parsed.owner,
-          repo: parsed.repo,
+          owner: target.owner,
+          repo: target.repo,
           number: pr.number,
           reviewers,
         });
       }
       if (labels.length > 0) {
         await ipcInvoke('github:set-pr-labels', {
-          owner: parsed.owner,
-          repo: parsed.repo,
+          owner: target.owner,
+          repo: target.repo,
           number: pr.number,
           labels,
         });
       }
       getStore().setShowCreatePrDialog(false);
-      getStore().showToast(`Created PR #${pr.number}`);
+      getStore().showToast(
+        target.fromFork
+          ? `Created PR #${pr.number} on ${target.owner}/${target.repo}`
+          : `Created PR #${pr.number}`,
+      );
       await dispatcher.refreshPullRequests();
-      await dispatcher.openPullRequest(pr.number, parsed.owner, parsed.repo);
+      await dispatcher.openPullRequest(pr.number, target.owner, target.repo);
       return pr;
     } catch (error) {
       getStore().setError(

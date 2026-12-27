@@ -234,6 +234,15 @@ export interface IpcChannels {
   'github:trending': { language?: string };
   'github:list-my-repos': Record<string, never>;
   'github:list-runs': { owner: string; repo: string; limit?: number };
+  /** List forks of a GitHub repository. Filter to the signed-in user on the host. */
+  'github:list-forks': {
+    owner: string;
+    repo: string;
+    /** Defaults to 100 (GitHub max per page). Clamped 1–100. */
+    limit?: number;
+  };
+  /** Repo metadata used to resolve a fork's parent when `upstream` is missing. */
+  'github:get-repo': { owner: string; repo: string };
   'github:create-pr': {
     owner: string;
     repo: string;
@@ -787,6 +796,27 @@ export interface IpcResponses {
   };
   'github:list-labels': {
     labels: Array<{ name: string; color: string; description: string }>;
+  };
+  'github:list-forks': {
+    forks: Array<{
+      fullName: string;
+      owner: string;
+      name: string;
+      url: string;
+      cloneUrl: string;
+      defaultBranch: string;
+      private: boolean;
+      updatedAt: string;
+    }>;
+  };
+  'github:get-repo': {
+    owner: string;
+    repo: string;
+    fullName: string;
+    fork: boolean;
+    parentOwner: string | null;
+    parentRepo: string | null;
+    defaultBranch: string;
   };
   'github:list-my-repos': {
     repos: Array<{

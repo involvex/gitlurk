@@ -542,6 +542,8 @@ pub fn run() {
             commands::github::github_merge_pr,
             commands::github::github_update_pr,
             commands::github::github_list_labels,
+            commands::github::github_list_forks,
+            commands::github::github_get_repo,
             commands::github::github_list_issues,
             commands::github::github_create_issue,
             commands::github::github_update_issue,

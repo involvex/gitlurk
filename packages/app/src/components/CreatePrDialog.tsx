@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useAppStore } from '../stores';
 import { dispatcher } from '../dispatcher';
 import { ipcInvoke } from '../ipc/client';
-import { parseGitHubRemoteUrl } from '@gitlurk/shared';
 
 export function CreatePrDialog() {
   const show = useAppStore((s) => s.showCreatePrDialog);
@@ -22,6 +21,7 @@ export function CreatePrDialog() {
     Array<{ name: string; color: string; description: string }>
   >([]);
   const [generatingDescription, setGeneratingDescription] = useState(false);
+  const [prTargetLabel, setPrTargetLabel] = useState<string | null>(null);
 
   useEffect(() => {
     if (!show) return;
@@ -45,6 +45,7 @@ export function CreatePrDialog() {
         preferredBase ??
           (store.branches.find((b) => b !== headDefault) || 'main'),
       );
+      setPrTargetLabel(null);
 
       const path = store.activeRepoPath;
       if (!path) {
@@ -52,18 +53,34 @@ export function CreatePrDialog() {
         return;
       }
       try {
-        const { url } = await ipcInvoke('git:get-remote-origin', { path });
-        const parsed = url ? parseGitHubRemoteUrl(url) : null;
-        if (!parsed) {
-          setAvailableLabels([]);
-          return;
-        }
-        const result = await ipcInvoke('github:list-labels', parsed);
+        const target = await dispatcher.resolveActivePullRequestTarget(
+          headDefault || 'HEAD',
+        );
+        if (cancelled) return;
+        setPrTargetLabel(
+          target.fromFork
+            ? `Opens a pull request on ${target.owner}/${target.repo} from ${target.head}.`
+            : `Opens a PR on GitHub for ${target.owner}/${target.repo}.`,
+        );
+        const result = await ipcInvoke('github:list-labels', {
+          owner: target.owner,
+          repo: target.repo,
+        });
         if (!cancelled) {
           setAvailableLabels(result.labels);
         }
-      } catch {
-        if (!cancelled) setAvailableLabels([]);
+      } catch (error) {
+        if (!cancelled) {
+          setAvailableLabels([]);
+          setPrTargetLabel(null);
+          useAppStore
+            .getState()
+            .setError(
+              error instanceof Error
+                ? error.message
+                : 'Could not resolve pull request target',
+            );
+        }
       }
     })();
     return () => {
@@ -91,7 +108,7 @@ export function CreatePrDialog() {
       <div className="max-h-[90vh] w-full max-w-lg overflow-auto rounded-lg border border-border bg-surface-elevated p-6 shadow-lg">
         <h2 className="text-lg font-semibold">Create pull request</h2>
         <p className="mt-1 text-xs text-muted">
-          Opens a PR on GitHub for the active repository.
+          {prTargetLabel ?? 'Opens a PR on GitHub for the active repository.'}
         </p>
 
         {!username ? (

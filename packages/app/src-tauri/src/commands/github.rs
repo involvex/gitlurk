@@ -1341,6 +1341,149 @@ pub fn github_list_labels(
     Ok(serde_json::json!({ "labels": labels }))
 }
 
+#[derive(Deserialize)]
+struct ForkOwner {
+    login: String,
+}
+
+#[derive(Deserialize)]
+struct ForkItem {
+    name: String,
+    full_name: String,
+    html_url: String,
+    clone_url: Option<String>,
+    default_branch: Option<String>,
+    private: Option<bool>,
+    updated_at: Option<String>,
+    owner: Option<ForkOwner>,
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn github_list_forks(
+    state: State<'_, AppState>,
+    owner: String,
+    repo: String,
+    limit: Option<u32>,
+) -> Result<serde_json::Value, String> {
+    let token = require_token(&state)?;
+    let username = state
+        .auth_username
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or_else(|| "Could not resolve GitHub username".to_string())?;
+    let per_page = limit.unwrap_or(100).clamp(1, 100).to_string();
+    let url = github_repos_url(
+        &owner,
+        &repo,
+        &["forks"],
+        &[("per_page", per_page.as_str()), ("sort", "newest")],
+    )?;
+    let client = github_client();
+    let request = auth_headers(client.get(url), Some(&token));
+    let response = request.send().map_err(|e| e.to_string())?;
+    if !response.status().is_success() {
+        let status = response.status();
+        let detail = response.text().unwrap_or_default();
+        return Err(github_api_error("List forks failed", status, &detail));
+    }
+
+    let items: Vec<ForkItem> = response.json().map_err(|e| e.to_string())?;
+    let username_lc = username.to_lowercase();
+    let forks: Vec<serde_json::Value> = items
+        .into_iter()
+        .filter(|item| {
+            item.owner
+                .as_ref()
+                .map(|o| o.login.to_lowercase() == username_lc)
+                .unwrap_or(false)
+        })
+        .map(|item| {
+            let owner_login = item
+                .owner
+                .map(|o| o.login)
+                .unwrap_or_else(|| username.clone());
+            serde_json::json!({
+                "fullName": item.full_name,
+                "owner": owner_login,
+                "name": item.name,
+                "url": item.html_url,
+                "cloneUrl": item.clone_url.unwrap_or_default(),
+                "defaultBranch": item.default_branch.unwrap_or_else(|| "main".into()),
+                "private": item.private.unwrap_or(false),
+                "updatedAt": item.updated_at.unwrap_or_default(),
+            })
+        })
+        .collect();
+
+    Ok(serde_json::json!({ "forks": forks }))
+}
+
+#[derive(Deserialize)]
+struct RepoParentRef {
+    name: Option<String>,
+    full_name: Option<String>,
+    owner: Option<ForkOwner>,
+}
+
+#[derive(Deserialize)]
+struct RepoInfo {
+    name: String,
+    full_name: String,
+    #[serde(default)]
+    fork: bool,
+    default_branch: Option<String>,
+    parent: Option<RepoParentRef>,
+    owner: Option<ForkOwner>,
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn github_get_repo(
+    state: State<'_, AppState>,
+    owner: String,
+    repo: String,
+) -> Result<serde_json::Value, String> {
+    let token = require_token(&state)?;
+    let url = github_repos_url(&owner, &repo, &[], &[])?;
+    let client = github_client();
+    let request = auth_headers(client.get(url), Some(&token));
+    let response = request.send().map_err(|e| e.to_string())?;
+    if !response.status().is_success() {
+        let status = response.status();
+        let detail = response.text().unwrap_or_default();
+        return Err(github_api_error("Get repository failed", status, &detail));
+    }
+
+    let info: RepoInfo = response.json().map_err(|e| e.to_string())?;
+    let parent_owner = info.parent.as_ref().and_then(|p| {
+        p.owner
+            .as_ref()
+            .map(|o| o.login.clone())
+            .or_else(|| {
+                p.full_name
+                    .as_ref()
+                    .and_then(|full| full.split('/').next().map(|s| s.to_string()))
+            })
+    });
+    let parent_repo = info.parent.as_ref().and_then(|p| {
+        p.name.clone().or_else(|| {
+            p.full_name
+                .as_ref()
+                .and_then(|full| full.split('/').nth(1).map(|s| s.to_string()))
+        })
+    });
+
+    Ok(serde_json::json!({
+        "owner": info.owner.map(|o| o.login).unwrap_or(owner),
+        "repo": info.name,
+        "fullName": info.full_name,
+        "fork": info.fork,
+        "parentOwner": parent_owner,
+        "parentRepo": parent_repo,
+        "defaultBranch": info.default_branch.unwrap_or_else(|| "main".into()),
+    }))
+}
+
 fn github_repos_url(
     owner: &str,
     repo: &str,
