@@ -10,6 +10,8 @@ GitLurk Desktop now lists GitHub **Issues** for the active repo in the right rai
 
 GitLurk Desktop History can load older commits beyond the first page. Use **Load older** at the bottom of the History list to grow the branch graph in place (same topology prefix, up to 2000 commits).
 
+History also has an **All branches** toggle (off by default). Turn it on to graph local branches, remotes, and tags together, with branch/tag/HEAD chips on each commit. Drag-and-drop merge/rebase is still deferred.
+
 On pull request diffs, line comments now support **Suggest change**: it inserts a GitHub ```suggestion fence seeded from the patch line so reviewers can propose an edit without leaving the app.
 
 PR detail also has a **Raw unified** toggle that loads the full GitHub unified diff via `github:pr-diff` when you want the whole patch at once.
