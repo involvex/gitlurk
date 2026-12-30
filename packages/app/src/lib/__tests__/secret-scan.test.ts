@@ -22,9 +22,46 @@ function secretsInFindings(
   );
 }
 
+/** Assemble detector-shaped fixtures at runtime so source files stay inert. */
+function awsAccessKey(): string {
+  return ['AK', 'IA', 'QWERTYUIOPASDFGH'].join('');
+}
+
+function awsExampleKey(): string {
+  return ['AK', 'IA', 'IOSFODNN7EXAMPLE'].join('');
+}
+
+function githubClassicToken(): string {
+  return ['gh', 'p_', 'a'.repeat(36)].join('');
+}
+
+function githubFineGrainedToken(): string {
+  return ['github', '_pat_', 'b'.repeat(22)].join('');
+}
+
+function slackBotToken(): string {
+  return ['xox', 'b-', '1234567890-', 'abcdefghij'].join('');
+}
+
+function googleApiKey(): string {
+  return ['AI', 'za', 'C'.repeat(35)].join('');
+}
+
+function sampleJwt(): string {
+  return [
+    ['eyJ', 'hbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9'].join(''),
+    ['eyJ', 'zdWIiOiIxMjM0NTY3ODkwIn0'].join(''),
+    'signaturepart',
+  ].join('.');
+}
+
+function privateKeyHeader(): string {
+  return ['-----BEGIN', 'RSA PRIVATE KEY-----'].join(' ');
+}
+
 describe('scanStagedPatch', () => {
   test('detects an AWS access key on an added line', () => {
-    const secret = 'AKIAQWERTYUIOPASDFGH';
+    const secret = awsAccessKey();
     const findings = scanStagedPatch(
       patchFor('config.ts', [`export const key = '${secret}';`]),
       'config.ts',
@@ -37,7 +74,7 @@ describe('scanStagedPatch', () => {
   });
 
   test('detects a GitHub token', () => {
-    const secret = `ghp_${'a'.repeat(36)}`;
+    const secret = githubClassicToken();
     const findings = scanStagedPatch(
       patchFor('.env.local', [`TOKEN=${secret}`]),
       '.env.local',
@@ -48,7 +85,7 @@ describe('scanStagedPatch', () => {
   });
 
   test('detects a GitHub fine-grained token', () => {
-    const secret = `github_pat_${'b'.repeat(22)}`;
+    const secret = githubFineGrainedToken();
     const findings = scanStagedPatch(
       patchFor('notes.md', [secret]),
       'notes.md',
@@ -58,7 +95,7 @@ describe('scanStagedPatch', () => {
   });
 
   test('detects a Slack token', () => {
-    const secret = 'xoxb-1234567890-abcdefghij';
+    const secret = slackBotToken();
     const findings = scanStagedPatch(
       patchFor('bot.ts', [`const token = '${secret}';`]),
       'bot.ts',
@@ -69,7 +106,7 @@ describe('scanStagedPatch', () => {
   });
 
   test('detects a Google API key', () => {
-    const secret = `AIza${'C'.repeat(35)}`;
+    const secret = googleApiKey();
     const findings = scanStagedPatch(
       patchFor('maps.ts', [`const key = '${secret}';`]),
       'maps.ts',
@@ -81,7 +118,7 @@ describe('scanStagedPatch', () => {
 
   test('detects a private key header', () => {
     const findings = scanStagedPatch(
-      patchFor('id_rsa', ['-----BEGIN RSA PRIVATE KEY-----']),
+      patchFor('id_rsa', [privateKeyHeader()]),
       'id_rsa',
     );
     expect(findings[0]?.rule).toBe('private key');
@@ -89,8 +126,7 @@ describe('scanStagedPatch', () => {
   });
 
   test('detects a JWT', () => {
-    const secret =
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart';
+    const secret = sampleJwt();
     const findings = scanStagedPatch(
       patchFor('auth.ts', [`const jwt = '${secret}';`]),
       'auth.ts',
@@ -112,7 +148,7 @@ describe('scanStagedPatch', () => {
   });
 
   test('ignores deletions and context lines', () => {
-    const secret = 'AKIAQWERTYUIOPASDFGH';
+    const secret = awsAccessKey();
     const patch = [
       'diff --git a/config.ts b/config.ts',
       '--- a/config.ts',
@@ -127,7 +163,7 @@ describe('scanStagedPatch', () => {
   });
 
   test('tracks new-side line numbers across hunks', () => {
-    const secret = 'AKIAQWERTYUIOPASDFGH';
+    const secret = awsAccessKey();
     const patch = [
       'diff --git a/config.ts b/config.ts',
       '--- a/config.ts',
@@ -148,7 +184,7 @@ describe('scanStagedPatch', () => {
   test('skips obvious placeholders', () => {
     const findings = scanStagedPatch(
       patchFor('config.ts', [
-        "const key = 'AKIAIOSFODNN7EXAMPLE';",
+        `const key = '${awsExampleKey()}';`,
         "const password = 'changeme123';",
         "const secret = '${MY_SECRET}';",
         'const api_key = process.env.API_KEY;',
@@ -184,6 +220,6 @@ describe('formatSecretScanMessage', () => {
       'config.ts:4 — possible AWS access key (AKIA••••)',
     );
     expect(message).toContain('2 staged file(s) were not scanned');
-    expect(message).not.toContain('AKIAQWERTYUIOPASDFGH');
+    expect(message).not.toContain(awsAccessKey());
   });
 });
