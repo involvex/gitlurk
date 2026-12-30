@@ -6,6 +6,8 @@ Windows Git users and GitHub Desktop alternatives who review PRs in-app.
 
 ## Announcement
 
+Before a commit, GitLurk Desktop scans staged diffs for possible secrets (API keys, tokens, private keys, and quoted credential assignments). Matches pause the commit with a redacted list; **Commit anyway** is available if you know the values are safe. The check is advisory and can miss matches or flag harmless text.
+
 GitLurk Desktop now lists GitHub **Issues** for the active repo in the right rail (Open / Closed). Create an issue from the panel or command palette, close or reopen in-app, and open the GitHub page from the title.
 
 GitLurk Desktop History can load older commits beyond the first page. Use **Load older** at the bottom of the History list to grow the branch graph in place (same topology prefix, up to 2000 commits).

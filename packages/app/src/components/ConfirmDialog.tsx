@@ -15,9 +15,9 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
-      <div className="w-full max-w-md rounded-lg border border-border bg-surface p-5 shadow-xl">
+      <div className="w-full max-w-lg rounded-lg border border-border bg-surface p-5 shadow-xl">
         <h3 className="text-base font-semibold">{title}</h3>
-        <p className="mt-2 text-sm text-muted">{message}</p>
+        <p className="mt-2 whitespace-pre-wrap text-sm text-muted">{message}</p>
         <div className="mt-4 flex justify-end gap-2">
           <button
             type="button"

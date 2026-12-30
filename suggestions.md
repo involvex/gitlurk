@@ -57,7 +57,7 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 | 19  | AI review of staged changes                | M      | `ai.rs` + `git:diff`/`git:show` + `build_diff_summary`                                                          | Render findings beside `DiffPanel`; advisory only                                            |
 | 35  | Cross-repo name/commit search              | M      | `RepoEntry` store + `git:log` per repo; Discover remote search exists                                           | **Full-text code search deferred**                                                           |
 | 51  | Tray notification deep links               | M      | `dispatcher.openNotification` + `parseGitHubPullUrl` + tray-action handling exist                               | OS notification click needs Tauri v2 API verification                                        |
-| 30  | Secret scanning (advisory)                 | S–M    | Staged diff text available via `git:diff`; commit flow has confirm points                                       | Regex-based advisory scanner; avoid false-certainty claims                                   |
+| 30  | Secret scanning (advisory) — ✅ DONE       | S–M    | `lib/secret-scan.ts` + `dispatcher.commit` staged `git:diff` scan; redacted ConfirmDialog                       | Advisory only; amend/fixup not gated; hook integration deferred                              |
 | 22  | Git hooks management                       | M      | `dev:git-config-set core.hooksPath` + `fs:read-file` exist                                                      | **Do not relax `fs:write-file` blindly**; add scoped hook channel                            |
 | 49  | Drag & drop folder open                    | M      | `dispatcher.openLocalRepo` + `git:is-repo` exist                                                                | Tauri v2 `DataTransfer` file-path behavior needs verification                                |
 
@@ -463,7 +463,7 @@ Sign commits and tags with GPG keys:
 > **Have:** Developer panel **Commit signing** toggles for `commit.gpgSign`, `gpg.format`, and `user.signingKey` via existing `dev:git-config-get/set` (scope shared with Git config).
 > **Missing:** key detection/listing and signature verification UI.
 
-### 30. Secret Scanning — ❌ NOT STARTED
+### 30. Secret Scanning — ✅ DONE
 
 **Priority: Medium** | **Complexity: Medium**
 
@@ -472,6 +472,9 @@ Scan for accidentally committed secrets:
 - Detect API keys, tokens, passwords
 - Pre-commit hook integration
 - Show warnings before commit
+
+> **Have:** advisory regex scan of staged `git:diff` added lines (`lib/secret-scan.ts`); commit pauses with a redacted confirm (`dispatcher.commit` + Changes ConfirmDialog); fail-open on scan errors.
+> **Missing:** git-hook / pre-commit integration; amend and fixup are not gated.
 
 ---
 
@@ -784,11 +787,11 @@ _No known bugs currently tracked._
 | AI Features                 | 3      | 1      | 1       | 1           |
 | Developer Experience        | 4      | 1      | 1       | 2           |
 | Performance & Reliability   | 3      | 2      | 0       | 1           |
-| Security & Privacy          | 2      | 0      | 1       | 1           |
+| Security & Privacy          | 2      | 1      | 1       | 0           |
 | Integration & Extensibility | 4      | 0      | 1       | 3           |
 | Polish & Quality of Life    | 6      | 4      | 1       | 1           |
 | Recently Added              | 17     | 7      | 4       | 6           |
-| **Total**                   | **57** | **24** | **14**  | **19**      |
+| **Total**                   | **57** | **25** | **14**  | **18**      |
 
 ---
 

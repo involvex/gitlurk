@@ -23,6 +23,12 @@ import { useAppStore } from '../stores';
 import type { AiProvider } from '../stores/ui';
 import type { DiffKind } from '../stores/git-ops';
 import { bundledLatestChangelog } from '../lib/whats-new';
+import {
+  SECRET_SCAN_MAX_FILES,
+  SECRET_SCAN_MAX_PATCH_CHARS,
+  scanStagedPatch,
+  type SecretFinding,
+} from '../lib/secret-scan';
 
 function getStore() {
   return useAppStore.getState();
@@ -37,6 +43,36 @@ let lastNotifiedUnread = 0;
 let repoChangeDebounce: ReturnType<typeof setTimeout> | null = null;
 let refreshInFlight = 0;
 let pendingRefreshAfterInFlight = false;
+
+async function scanStagedSecrets(path: string): Promise<{
+  findings: SecretFinding[];
+  skippedFiles: number;
+} | null> {
+  const staged = getStore().status?.staged ?? [];
+  const findings: SecretFinding[] = [];
+  let skippedFiles = 0;
+  const files = staged.slice(0, SECRET_SCAN_MAX_FILES);
+  skippedFiles += Math.max(0, staged.length - files.length);
+
+  try {
+    for (const file of files) {
+      const diff = await ipcInvoke('git:diff', {
+        path,
+        file,
+        kind: 'staged',
+      });
+      if (diff.isBinary || diff.patch.length > SECRET_SCAN_MAX_PATCH_CHARS) {
+        skippedFiles += 1;
+        continue;
+      }
+      findings.push(...scanStagedPatch(diff.patch, file));
+    }
+    return { findings, skippedFiles };
+  } catch {
+    // Advisory scan must not block commit when IPC fails.
+    return null;
+  }
+}
 
 async function persistRepos() {
   const repos = getStore().repos.map((r) => ({
@@ -1208,13 +1244,21 @@ export const dispatcher = {
     getStore().setBranches(branches, current);
   },
 
-  async commit() {
+  async commit(options?: { skipSecretScan?: boolean }) {
     const path = getStore().activeRepoPath;
     const message = getStore().commitMessage.trim();
     if (!path || !message) return;
 
     getStore().setGitOpLoading(true);
     try {
+      if (!options?.skipSecretScan) {
+        const scan = await scanStagedSecrets(path);
+        if (scan && scan.findings.length > 0) {
+          getStore().setPendingSecretScan(scan);
+          return;
+        }
+      }
+      getStore().clearPendingSecretScan();
       await ipcInvoke('git:commit', { path, message });
       getStore().setCommitMessage('');
       await dispatcher.refreshStatus();

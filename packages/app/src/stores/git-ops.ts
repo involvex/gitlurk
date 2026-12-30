@@ -1,5 +1,6 @@
 import type { StateCreator } from 'zustand';
 import type { IpcResponses } from '@gitlurk/shared';
+import type { SecretFinding } from '../lib/secret-scan';
 
 export interface GitStatus {
   staged: string[];
@@ -104,6 +105,11 @@ export interface GitOpsSlice {
   fileDiff: FileDiff | null;
   diffLoading: boolean;
   diffIgnoreWhitespace: boolean;
+  /** Redacted findings waiting for Commit anyway / Cancel; null = none. */
+  pendingSecretScan: {
+    findings: SecretFinding[];
+    skippedFiles: number;
+  } | null;
   stashes: StashEntry[];
   tags: TagEntry[];
   commitLog: CommitLogEntry[];
@@ -162,6 +168,10 @@ export interface GitOpsSlice {
   setFileDiff: (diff: FileDiff | null) => void;
   setDiffLoading: (loading: boolean) => void;
   setDiffIgnoreWhitespace: (ignore: boolean) => void;
+  setPendingSecretScan: (
+    pending: { findings: SecretFinding[]; skippedFiles: number } | null,
+  ) => void;
+  clearPendingSecretScan: () => void;
   setStashes: (stashes: StashEntry[]) => void;
   setTags: (tags: TagEntry[]) => void;
   setCommitLog: (commitLog: CommitLogEntry[]) => void;
@@ -222,6 +232,7 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
   fileDiff: null,
   diffLoading: false,
   diffIgnoreWhitespace: false,
+  pendingSecretScan: null,
   stashes: [],
   tags: [],
   commitLog: [],
@@ -293,6 +304,8 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
   setDiffLoading: (loading) => set({ diffLoading: loading }),
   setDiffIgnoreWhitespace: (diffIgnoreWhitespace) =>
     set({ diffIgnoreWhitespace }),
+  setPendingSecretScan: (pendingSecretScan) => set({ pendingSecretScan }),
+  clearPendingSecretScan: () => set({ pendingSecretScan: null }),
   setStashes: (stashes) => set({ stashes }),
   setTags: (tags) => set({ tags }),
   setCommitLog: (commitLog) => set({ commitLog }),
