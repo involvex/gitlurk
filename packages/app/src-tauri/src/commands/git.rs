@@ -358,6 +358,7 @@ pub fn git_log(
     limit: Option<u32>,
     range: Option<String>,
     file: Option<String>,
+    all_branches: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     let dir = validate_repo_path(&path)?;
     let entries = state.git.log(
@@ -365,6 +366,7 @@ pub fn git_log(
         limit.unwrap_or(50),
         range.as_deref(),
         file.as_deref(),
+        all_branches.unwrap_or(false),
     )?;
     Ok(serde_json::json!({ "entries": entries }))
 }

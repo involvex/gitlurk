@@ -1156,6 +1156,7 @@ export const dispatcher = {
     getStore().clearBlame();
     getStore().clearCompare();
     getStore().setCommitLogFile(null);
+    getStore().setCommitLogAllBranches(false);
     getStore().setSelectedCommitSha(null);
     getStore().setCommitDiff(null);
     getStore().setIssues([]);
@@ -2879,9 +2880,15 @@ export const dispatcher = {
     const store = getStore();
     const limit = store.commitLogLimit;
     const file = store.commitLogFile ?? undefined;
+    const allBranches = store.commitLogAllBranches && !file;
     store.setCommitLogLoading(true);
     try {
-      const { entries } = await ipcInvoke('git:log', { path, limit, file });
+      const { entries } = await ipcInvoke('git:log', {
+        path,
+        limit,
+        file,
+        ...(allBranches ? { allBranches: true } : {}),
+      });
       store.setCommitLog(entries);
       store.setCommitLogHasMore(entries.length >= limit && limit < 2000);
     } catch {
@@ -2903,12 +2910,14 @@ export const dispatcher = {
     if (store.commitLogLoading || !store.commitLogHasMore) return;
     const nextLimit = Math.min(store.commitLogLimit + 80, 2000);
     const file = store.commitLogFile ?? undefined;
+    const allBranches = store.commitLogAllBranches && !file;
     store.setCommitLogLoading(true);
     try {
       const { entries } = await ipcInvoke('git:log', {
         path,
         limit: nextLimit,
         file,
+        ...(allBranches ? { allBranches: true } : {}),
       });
       store.setCommitLog(entries);
       store.setCommitLogLimit(nextLimit);
@@ -2933,12 +2942,26 @@ export const dispatcher = {
     const store = getStore();
     store.clearBlame();
     store.setCommitLogFile(relative);
+    store.setCommitLogAllBranches(false);
     store.setCommitLogLimit(80);
     store.setCommitLogHasMore(false);
     store.setSelectedCommitSha(null);
     store.setCommitDiff(null);
     store.setWorkspaceTab('history');
     store.setAppMode('workspace');
+    void dispatcher.refreshCommitLog();
+  },
+
+  setCommitLogAllBranches(enabled: boolean) {
+    const store = getStore();
+    store.setCommitLogAllBranches(enabled);
+    if (enabled) {
+      store.setCommitLogFile(null);
+    }
+    store.setCommitLogLimit(80);
+    store.setCommitLogHasMore(false);
+    store.setSelectedCommitSha(null);
+    store.setCommitDiff(null);
     void dispatcher.refreshCommitLog();
   },
 
@@ -3000,6 +3023,7 @@ export const dispatcher = {
     const file = store.blameFile;
     if (!sha || !file) return;
     store.setCommitLogFile(file);
+    store.setCommitLogAllBranches(false);
     store.setCommitLogLimit(80);
     store.setCommitLogHasMore(false);
     store.setSelectedCommitSha(sha);

@@ -323,6 +323,7 @@ See [ROADMAP.md](ROADMAP.md) (`## Now` is the next shippable item). Feature back
 
 - `git:log` limit is clamped in Rust (`GitService::log`); History Load older raises that request in steps of 80 up to 2000 (continuous `--graph` prefix; no `--skip`).
 - History list window-renders ~40+overscan rows; `layoutCommitGraph` still runs on the full loaded prefix. `git status` uses one `-b --porcelain` call.
+- History **All branches** is opt-in and default off (`commitLogAllBranches`). `git:log` `allBranches` uses `--branches --tags --remotes HEAD` (not `--all`) plus `--decorate=full` / `%D` refs; range and file pathspecs ignore the flag. Layout still runs on the full loaded prefix when the text filter is active.
 - PR suggested changes are comment-body fences only (`lib/pr-suggestion.ts`); raw unified diff is lazy via `github:pr-diff` (cleared when PR detail refreshes).
 - Fixup commits use `git:commit-fixup` (staged index required). Per-file history: optional `file` on `git:log`/`git:show` + store `commitLogFile`.
 - Blame: `git:blame` (`--line-porcelain`); Changes BlamePanel; click SHA → History via `openBlameCommit`.

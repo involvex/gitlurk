@@ -6,10 +6,55 @@ import { useAppStore } from '../stores';
 import { ConfirmDialog } from './ConfirmDialog';
 import { CommitGraphRow } from './CommitGraphRow';
 import { layoutCommitGraph, maxGraphColumns } from '../lib/graph-layout';
+import type { CommitLogRef, CommitLogRefKind } from '../stores/git-ops';
 
 /** Approximate row height for windowed history list (padding + text). */
 const HISTORY_ROW_HEIGHT = 56;
 const HISTORY_OVERSCAN = 12;
+const REF_CHIP_LIMIT = 3;
+
+function refChipClass(kind: CommitLogRefKind): string {
+  switch (kind) {
+    case 'head':
+      return 'bg-primary/20 text-primary';
+    case 'tag':
+      return 'border border-border text-foreground';
+    case 'remote':
+      return 'text-muted';
+    case 'branch':
+      return 'bg-surface text-foreground';
+    case 'other':
+      return 'text-muted';
+    default: {
+      const _exhaustive: never = kind;
+      return _exhaustive;
+    }
+  }
+}
+
+function RefChips({ refs }: { refs?: CommitLogRef[] }) {
+  if (!refs?.length) return null;
+  const shown = refs.slice(0, REF_CHIP_LIMIT);
+  const extra = refs.length - shown.length;
+  return (
+    <span
+      className="flex min-w-0 flex-wrap items-center gap-0.5"
+      title={refs.map((ref) => ref.name).join(', ')}
+    >
+      {shown.map((ref) => (
+        <span
+          key={`${ref.kind}-${ref.name}`}
+          className={`max-w-[5.5rem] truncate rounded px-1 text-[9px] ${refChipClass(ref.kind)}`}
+        >
+          {ref.name}
+        </span>
+      ))}
+      {extra > 0 ? (
+        <span className="text-[9px] text-muted">+{extra}</span>
+      ) : null}
+    </span>
+  );
+}
 
 type ReflogRow = {
   sha: string;
@@ -24,6 +69,7 @@ export function HistoryPanel() {
   const commitLogHasMore = useAppStore((s) => s.commitLogHasMore);
   const commitLogLoading = useAppStore((s) => s.commitLogLoading);
   const commitLogFile = useAppStore((s) => s.commitLogFile);
+  const commitLogAllBranches = useAppStore((s) => s.commitLogAllBranches);
   const selectedCommitSha = useAppStore((s) => s.selectedCommitSha);
   const commitDiff = useAppStore((s) => s.commitDiff);
   const commitDiffLoading = useAppStore((s) => s.commitDiffLoading);
@@ -72,8 +118,10 @@ export function HistoryPanel() {
 
   useEffect(() => {
     if (activeRepoPath) {
-      useAppStore.getState().setCommitLogLimit(80);
-      useAppStore.getState().setCommitLogHasMore(false);
+      const store = useAppStore.getState();
+      store.setCommitLogAllBranches(false);
+      store.setCommitLogLimit(80);
+      store.setCommitLogHasMore(false);
       void dispatcher.refreshCommitLog();
     }
   }, [activeRepoPath]);
@@ -102,9 +150,10 @@ export function HistoryPanel() {
 
   const visibleLog = useMemo(() => {
     const query = filter.trim().toLowerCase();
-    if (!query) return commitLog;
-    return commitLog.filter(
-      (entry) =>
+    const indexed = commitLog.map((entry, index) => ({ entry, index }));
+    if (!query) return indexed;
+    return indexed.filter(
+      ({ entry }) =>
         entry.subject.toLowerCase().includes(query) ||
         entry.author.toLowerCase().includes(query) ||
         entry.date.toLowerCase().includes(query) ||
@@ -112,15 +161,9 @@ export function HistoryPanel() {
     );
   }, [commitLog, filter]);
 
-  // Full-prefix layout keeps graph lanes correct even for off-screen rows.
-  const graphLayouts = useMemo(
-    () => layoutCommitGraph(visibleLog),
-    [visibleLog],
-  );
-  const graphMaxChars = useMemo(
-    () => maxGraphColumns(visibleLog),
-    [visibleLog],
-  );
+  // Full-prefix layout keeps graph lanes correct even for off-screen/filtered rows.
+  const graphLayouts = useMemo(() => layoutCommitGraph(commitLog), [commitLog]);
+  const graphMaxChars = useMemo(() => maxGraphColumns(commitLog), [commitLog]);
 
   const windowed = useMemo(() => {
     const total = visibleLog.length;
@@ -174,28 +217,50 @@ export function HistoryPanel() {
               </div>
             ) : (
               <p className="text-xs text-muted">
-                Recent commits on this branch
+                {commitLogAllBranches
+                  ? 'Commits on local branches, remotes, and tags'
+                  : 'Recent commits on this branch'}
               </p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (reflogOpen) {
-                setReflogOpen(false);
-                return;
-              }
-              openReflog();
-            }}
-            disabled={!activeRepoPath || loading || reflogLoading}
-            className="shrink-0 rounded-md border border-border px-2 py-1 text-xs hover:bg-surface-elevated disabled:opacity-50"
-          >
-            {reflogOpen
-              ? 'Close undo'
-              : reflogLoading
-                ? 'Loading reflog…'
-                : 'Undo via reflog…'}
-          </button>
+          <div className="flex shrink-0 flex-wrap gap-1">
+            <button
+              type="button"
+              aria-pressed={commitLogAllBranches}
+              disabled={!activeRepoPath || loading || commitLogLoading}
+              onClick={() => {
+                dispatcher.setCommitLogAllBranches(!commitLogAllBranches);
+                setScrollTop(0);
+                const el = listRef.current;
+                if (el) el.scrollTop = 0;
+              }}
+              className={`rounded-md border px-2 py-1 text-xs hover:bg-surface-elevated disabled:opacity-50 ${
+                commitLogAllBranches
+                  ? 'border-primary bg-primary/20 text-primary'
+                  : 'border-border'
+              }`}
+            >
+              All branches
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (reflogOpen) {
+                  setReflogOpen(false);
+                  return;
+                }
+                openReflog();
+              }}
+              disabled={!activeRepoPath || loading || reflogLoading}
+              className="rounded-md border border-border px-2 py-1 text-xs hover:bg-surface-elevated disabled:opacity-50"
+            >
+              {reflogOpen
+                ? 'Close undo'
+                : reflogLoading
+                  ? 'Loading reflog…'
+                  : 'Undo via reflog…'}
+            </button>
+          </div>
         </div>
         {reflogOpen ? (
           <div className="mt-3 rounded-md border border-border bg-surface-elevated p-3">
@@ -273,8 +338,7 @@ export function HistoryPanel() {
               <ul className="relative" style={{ paddingTop: windowed.topPad }}>
                 {visibleLog
                   .slice(windowed.start, windowed.end)
-                  .map((entry, i) => {
-                    const index = windowed.start + i;
+                  .map(({ entry, index }) => {
                     return (
                       <li
                         key={entry.sha}
@@ -297,8 +361,11 @@ export function HistoryPanel() {
                             maxChars={graphMaxChars}
                           />
                           <span className="min-w-0 flex-1">
-                            <span className="block font-mono text-[10px] text-muted">
-                              {entry.sha.slice(0, 7)}
+                            <span className="flex min-w-0 items-center gap-1 font-mono text-[10px] text-muted">
+                              <span className="shrink-0">
+                                {entry.sha.slice(0, 7)}
+                              </span>
+                              <RefChips refs={entry.refs} />
                             </span>
                             <span className="block truncate text-xs font-medium">
                               {entry.subject}

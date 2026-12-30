@@ -175,6 +175,8 @@ export function ChangesView() {
   useEffect(() => {
     if (!activeRepoPath) return;
     void dispatcher.loadCommitTemplate();
+    // Fixup picker lists recent HEAD commits; drop History all-branches mode.
+    useAppStore.getState().setCommitLogAllBranches(false);
     void dispatcher.refreshCommitLog();
     let cancelled = false;
     void (async () => {

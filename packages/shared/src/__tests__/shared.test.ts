@@ -299,6 +299,34 @@ describe('git per-file history channels', () => {
   });
 });
 
+describe('git all-branches log channels', () => {
+  test('declares allBranches request and structured refs', () => {
+    const logReq = {
+      path: 'D:/repos/demo',
+      limit: 80,
+      allBranches: true,
+    } satisfies IpcChannels['git:log'];
+    const logRes = {
+      entries: [
+        {
+          sha: '87b379708f76f052fcc7cefb5db16fba6de8479c',
+          subject: 'Merge merged-feat',
+          author: 'Graph Tester',
+          date: '2026-12-30',
+          graph: '*   >',
+          refs: [
+            { name: 'main', kind: 'head' },
+            { name: 'v1.0', kind: 'tag' },
+            { name: 'origin/main', kind: 'remote' },
+          ],
+        },
+      ],
+    } satisfies IpcResponses['git:log'];
+    expect(logReq.allBranches).toBe(true);
+    expect(logRes.entries[0]?.refs?.[0]?.kind).toBe('head');
+  });
+});
+
 describe('git branch cleanup channels', () => {
   test('declares cleanup candidates and delete shapes', () => {
     const candidatesReq = {
