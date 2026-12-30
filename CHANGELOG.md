@@ -4,11 +4,35 @@ All notable changes to GitLurk Desktop.
 
 ## [Unreleased]
 
-- feat(app): list forks and create pull requests from a fork into the parent repo
-- feat(git): Git LFS status, local install, and track patterns in Branch panel
-- feat(app): AI Git help dialog and AI PR description generation
-- feat(git): list, init, and update submodules from Branch panel
-- feat(ci): unsigned MSIX packaging for Microsoft Store upload
+- test(app): assemble secret-scan fixtures at runtime ([9746018](https://github.com/involvex/gitlurk/commit/9746018))
+- feat(app): advisory secret scan of staged changes before commit ([7e5063c](https://github.com/involvex/gitlurk/commit/7e5063c))
+- docs(roadmap): mark visual branch graph done ([4568a4a](https://github.com/involvex/gitlurk/commit/4568a4a))
+- feat(history): add all-branches read-only graph toggle ([5b9bfd8](https://github.com/involvex/gitlurk/commit/5b9bfd8))
+- feat(app): list forks and create PRs from a fork ([995afb7](https://github.com/involvex/gitlurk/commit/995afb7))
+- fix(protocol): decode percent-encoded payloads in gitlurk deep links ([9e133c9](https://github.com/involvex/gitlurk/commit/9e133c9))
+- test(shared): replace cursor with grok-build in external tools test ([8588e67](https://github.com/involvex/gitlurk/commit/8588e67))
+- style(vscode): fix indentation in settings ([73471d8](https://github.com/involvex/gitlurk/commit/73471d8))
+- chore(deps): bump dependencies and package versions to 0.1.12 ([feb10b0](https://github.com/involvex/gitlurk/commit/feb10b0))
+- refactor(external-tools): replace Cursor with Grok Build ([a7742f3](https://github.com/involvex/gitlurk/commit/a7742f3))
+- style(docs): format suggestions.md for Prettier CI ([ad512ac](https://github.com/involvex/gitlurk/commit/ad512ac))
+- feat(app): add GitHub issue list, create, and close ([ea46134](https://github.com/involvex/gitlurk/commit/ea46134))
+- feat(app): add Git LFS panel and AI git help / PR descriptions ([f67ad69](https://github.com/involvex/gitlurk/commit/f67ad69))
+- feat(git): reflog undo and branch remote management ([7d16ebf](https://github.com/involvex/gitlurk/commit/7d16ebf))
+- fixed formatting ([ce85645](https://github.com/involvex/gitlurk/commit/ce85645))
+- feat(git): list, init, and update submodules from Branch panel ([36f1e54](https://github.com/involvex/gitlurk/commit/36f1e54))
+- docs(ms-store): align store vs github channel table columns ([b6402ce](https://github.com/involvex/gitlurk/commit/b6402ce))
+- fix(msix): map WiX cabinet for Store identity and payload ([b3d6ba9](https://github.com/involvex/gitlurk/commit/b3d6ba9))
+- fix(msix): use schema-valid Partner Center placeholders for makeappx ([2460c95](https://github.com/involvex/gitlurk/commit/2460c95))
+- fix(msix): preserve MSI path with spaces for CI env and 7z extract ([3556bc6](https://github.com/involvex/gitlurk/commit/3556bc6))
+- fix(msix): extract MSI with 7-Zip to avoid msiexec hang on CI ([e9189e1](https://github.com/involvex/gitlurk/commit/e9189e1))
+- fix(ci): split msix job steps, explicit MSI paths, 45m timeout ([e9e350e](https://github.com/involvex/gitlurk/commit/e9e350e))
+- ci(msix): rust cache and lighter release profile for packaging job ([5aabdbb](https://github.com/involvex/gitlurk/commit/5aabdbb))
+- style(docs): format msix.md with Prettier ([3f95f4d](https://github.com/involvex/gitlurk/commit/3f95f4d))
+- feat(ci): add unsigned MSIX packaging for Microsoft Store upload ([f109130](https://github.com/involvex/gitlurk/commit/f109130))
+
+## [v0.1.12](https://github.com/involvex/gitlurk/releases/tag/v0.1.12) - 2026-12-05
+
+- v0.1.12 ([746c51f](https://github.com/involvex/gitlurk/commit/746c51f))
 - feat(git): list, add, and remove worktrees from Branch panel ([0f8db40](https://github.com/involvex/gitlurk/commit/0f8db40))
 - feat(git): compare two branches with three-dot diff ([43dbcc1](https://github.com/involvex/gitlurk/commit/43dbcc1))
 - feat(git): add blame view with porcelain IPC and History jump ([86dbf37](https://github.com/involvex/gitlurk/commit/86dbf37))
