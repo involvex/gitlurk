@@ -1041,24 +1041,35 @@ impl GitService {
         limit: u32,
         range: Option<&str>,
         file: Option<&str>,
+        all_branches: bool,
     ) -> Result<Vec<CommitLogEntry>, String> {
         let limit = limit.max(1).min(2000).to_string();
         let mut args = vec![
             "log".to_string(),
             "--graph".to_string(),
-            "--decorate".to_string(),
+            "--decorate=full".to_string(),
             format!("-n{limit}"),
             "--date=short".to_string(),
-            "--pretty=format:%m%x1f%H%x1f%an%x1f%ad%x1f%s".to_string(),
+            "--pretty=format:%m%x1f%H%x1f%an%x1f%ad%x1f%s%x1f%D".to_string(),
         ];
-        if let Some(r) = range {
-            let trimmed = r.trim();
-            if !trimmed.is_empty() {
-                args.push(trimmed.to_string());
-            }
+        let range_trimmed = range.map(str::trim).filter(|s| !s.is_empty());
+        let file_trimmed = match file {
+            Some(f) => Some(validate_repo_relative_file(f)?),
+            None => None,
+        };
+        // Range/file modes ignore all_branches so dashboard ahead/behind and
+        // per-file history stay scoped. Avoid `--all` so stash/notes stay out.
+        let use_all_branches =
+            all_branches && range_trimmed.is_none() && file_trimmed.is_none();
+        if use_all_branches {
+            args.push("--branches".to_string());
+            args.push("--tags".to_string());
+            args.push("--remotes".to_string());
+            args.push("HEAD".to_string());
+        } else if let Some(r) = range_trimmed {
+            args.push(r.to_string());
         }
-        if let Some(f) = file {
-            let validated = validate_repo_relative_file(f)?;
+        if let Some(validated) = file_trimmed {
             args.push("--".to_string());
             args.push(validated.to_string());
         }
@@ -1080,6 +1091,10 @@ impl GitService {
                 pending_extra.push(trimmed.trim_end().to_string());
                 continue;
             }
+            let refs = parts
+                .get(5)
+                .map(|raw| parse_decorations(raw))
+                .unwrap_or_default();
             entries.push(CommitLogEntry {
                 graph: parts[0].to_string(),
                 sha: parts[1].to_string(),
@@ -1087,6 +1102,7 @@ impl GitService {
                 date: parts[3].to_string(),
                 subject: parts[4].to_string(),
                 graph_extra: std::mem::take(&mut pending_extra),
+                refs,
             });
         }
         Ok(entries)
@@ -1474,6 +1490,13 @@ pub struct StashEntry {
     pub message: String,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitLogRef {
+    pub name: String,
+    pub kind: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CommitLogEntry {
@@ -1484,6 +1507,8 @@ pub struct CommitLogEntry {
     pub graph: String,
     #[serde(default)]
     pub graph_extra: Vec<String>,
+    #[serde(default)]
+    pub refs: Vec<CommitLogRef>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1493,6 +1518,89 @@ pub struct GitConfigEntry {
     pub value: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
+}
+
+fn display_ref_name(full: &str) -> String {
+    full.strip_prefix("refs/heads/")
+        .or_else(|| full.strip_prefix("refs/tags/"))
+        .or_else(|| full.strip_prefix("refs/remotes/"))
+        .unwrap_or(full)
+        .to_string()
+}
+
+fn classify_decoration(item: &str) -> CommitLogRef {
+    if let Some(rest) = item.strip_prefix("HEAD -> ") {
+        return CommitLogRef {
+            name: display_ref_name(rest.trim()),
+            kind: "head".to_string(),
+        };
+    }
+    if item == "HEAD" {
+        return CommitLogRef {
+            name: "HEAD".to_string(),
+            kind: "head".to_string(),
+        };
+    }
+    if let Some(rest) = item.strip_prefix("tag: ") {
+        return CommitLogRef {
+            name: display_ref_name(rest.trim()),
+            kind: "tag".to_string(),
+        };
+    }
+    if item.starts_with("refs/tags/") {
+        return CommitLogRef {
+            name: display_ref_name(item),
+            kind: "tag".to_string(),
+        };
+    }
+    if item.starts_with("refs/heads/") {
+        return CommitLogRef {
+            name: display_ref_name(item),
+            kind: "branch".to_string(),
+        };
+    }
+    if item.starts_with("refs/remotes/") {
+        return CommitLogRef {
+            name: display_ref_name(item),
+            kind: "remote".to_string(),
+        };
+    }
+    if item.starts_with("refs/") {
+        return CommitLogRef {
+            name: item.strip_prefix("refs/").unwrap_or(item).to_string(),
+            kind: "other".to_string(),
+        };
+    }
+    // Short --decorate forms: "tag: v1", "origin/main", "feature".
+    if item.contains('/') {
+        return CommitLogRef {
+            name: item.to_string(),
+            kind: "remote".to_string(),
+        };
+    }
+    CommitLogRef {
+        name: item.to_string(),
+        kind: "branch".to_string(),
+    }
+}
+
+/// Parse `%D` / `%d` decorations into structured refs.
+fn parse_decorations(raw: &str) -> Vec<CommitLogRef> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    let inner = trimmed
+        .strip_prefix('(')
+        .and_then(|s| s.strip_suffix(')'))
+        .unwrap_or(trimmed)
+        .trim();
+    inner
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(classify_decoration)
+        .collect()
 }
 
 fn parse_config_line(line: &str) -> Option<GitConfigEntry> {
@@ -2083,11 +2191,11 @@ fn find_bundled_git(extra_paths: &[PathBuf]) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::{
-        is_protected_branch, parse_blame_porcelain, parse_left_right_count, parse_lfs_ls_files,
-        parse_lfs_track_patterns, parse_reflog, parse_remote_v, parse_status_branch_header,
-        parse_submodule_status, parse_worktree_porcelain, validate_blame_rev, validate_branch_name,
-        validate_lfs_pattern, validate_remote_name, validate_remote_url,
-        validate_repo_relative_file, validate_worktree_path,
+        is_protected_branch, parse_blame_porcelain, parse_decorations, parse_left_right_count,
+        parse_lfs_ls_files, parse_lfs_track_patterns, parse_reflog, parse_remote_v,
+        parse_status_branch_header, parse_submodule_status, parse_worktree_porcelain,
+        validate_blame_rev, validate_branch_name, validate_lfs_pattern, validate_remote_name,
+        validate_remote_url, validate_repo_relative_file, validate_worktree_path, CommitLogRef,
     };
 
     #[test]
@@ -2351,5 +2459,74 @@ abcdef0123456789abcdef0123456789abcdef01 * assets/hero.psd
         assert!(validate_lfs_pattern("../secret").is_err());
         assert!(validate_lfs_pattern("/abs/*.bin").is_err());
         assert!(validate_lfs_pattern("C:\\abs\\*.bin").is_err());
+    }
+
+    fn cref(name: &str, kind: &str) -> CommitLogRef {
+        CommitLogRef {
+            name: name.to_string(),
+            kind: kind.to_string(),
+        }
+    }
+
+    #[test]
+    fn parses_current_branch_decorations() {
+        assert_eq!(
+            parse_decorations(
+                "HEAD -> refs/heads/main, tag: refs/tags/v1.0, refs/remotes/origin/main"
+            ),
+            vec![
+                cref("main", "head"),
+                cref("v1.0", "tag"),
+                cref("origin/main", "remote"),
+            ]
+        );
+    }
+
+    #[test]
+    fn parses_detached_head_decoration() {
+        assert_eq!(parse_decorations("HEAD"), vec![cref("HEAD", "head")]);
+    }
+
+    #[test]
+    fn parses_local_and_remote_branch_decorations() {
+        assert_eq!(
+            parse_decorations("refs/remotes/origin/feature, refs/heads/feature"),
+            vec![cref("origin/feature", "remote"), cref("feature", "branch")]
+        );
+        assert_eq!(
+            parse_decorations("refs/heads/merged-feat"),
+            vec![cref("merged-feat", "branch")]
+        );
+    }
+
+    #[test]
+    fn parses_tag_decoration() {
+        assert_eq!(
+            parse_decorations("tag: refs/tags/v1.0"),
+            vec![cref("v1.0", "tag")]
+        );
+    }
+
+    #[test]
+    fn parses_empty_decorations() {
+        assert!(parse_decorations("").is_empty());
+        assert!(parse_decorations("   ").is_empty());
+    }
+
+    #[test]
+    fn parses_short_and_wrapped_decorations() {
+        assert_eq!(
+            parse_decorations("HEAD -> main, tag: v1.0, origin/main"),
+            vec![
+                cref("main", "head"),
+                cref("v1.0", "tag"),
+                cref("origin/main", "remote"),
+            ]
+        );
+        assert_eq!(parse_decorations("(HEAD)"), vec![cref("HEAD", "head")]);
+        assert_eq!(
+            parse_decorations("refs/stash"),
+            vec![cref("stash", "other")]
+        );
     }
 }

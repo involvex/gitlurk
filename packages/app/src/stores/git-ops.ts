@@ -42,6 +42,13 @@ export interface FileDiff {
   isBinary: boolean;
 }
 
+export type CommitLogRefKind = 'head' | 'branch' | 'remote' | 'tag' | 'other';
+
+export interface CommitLogRef {
+  name: string;
+  kind: CommitLogRefKind;
+}
+
 export interface CommitLogEntry {
   sha: string;
   subject: string;
@@ -49,6 +56,7 @@ export interface CommitLogEntry {
   date: string;
   graph: string;
   graphExtra?: string[];
+  refs?: CommitLogRef[];
 }
 
 export interface StashEntry {
@@ -104,6 +112,8 @@ export interface GitOpsSlice {
   commitLogLoading: boolean;
   /** Relative repo path when History is filtered to one file; null = full history. */
   commitLogFile: string | null;
+  /** History all-branches graph; default false so other commitLog consumers stay HEAD-only. */
+  commitLogAllBranches: boolean;
   selectedCommitSha: string | null;
   commitDiff: FileDiff | null;
   commitDiffLoading: boolean;
@@ -159,6 +169,7 @@ export interface GitOpsSlice {
   setCommitLogHasMore: (commitLogHasMore: boolean) => void;
   setCommitLogLoading: (commitLogLoading: boolean) => void;
   setCommitLogFile: (commitLogFile: string | null) => void;
+  setCommitLogAllBranches: (commitLogAllBranches: boolean) => void;
   setSelectedCommitSha: (sha: string | null) => void;
   setCommitDiff: (diff: FileDiff | null) => void;
   setCommitDiffLoading: (commitDiffLoading: boolean) => void;
@@ -218,6 +229,7 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
   commitLogHasMore: false,
   commitLogLoading: false,
   commitLogFile: null,
+  commitLogAllBranches: false,
   selectedCommitSha: null,
   commitDiff: null,
   commitDiffLoading: false,
@@ -288,6 +300,8 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
   setCommitLogHasMore: (commitLogHasMore) => set({ commitLogHasMore }),
   setCommitLogLoading: (commitLogLoading) => set({ commitLogLoading }),
   setCommitLogFile: (commitLogFile) => set({ commitLogFile }),
+  setCommitLogAllBranches: (commitLogAllBranches) =>
+    set({ commitLogAllBranches }),
   setSelectedCommitSha: (selectedCommitSha) => set({ selectedCommitSha }),
   setCommitDiff: (commitDiff) => set({ commitDiff }),
   setCommitDiffLoading: (commitDiffLoading) => set({ commitDiffLoading }),

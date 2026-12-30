@@ -120,7 +120,14 @@ export interface IpcChannels {
   'git:remote-ahead': { path: string };
   'git:add': { path: string; files?: string[] };
   'git:reset': { path: string; files: string[] };
-  'git:log': { path: string; limit?: number; range?: string; file?: string };
+  'git:log': {
+    path: string;
+    limit?: number;
+    range?: string;
+    file?: string;
+    /** When true (and range/file are omitted), graph local branches, tags, remotes, and HEAD. */
+    allBranches?: boolean;
+  };
   'git:show': { path: string; sha: string; file?: string };
   /** Line-level blame for a repo-relative file (`git blame --line-porcelain`). */
   'git:blame': { path: string; file: string; rev?: string };
@@ -495,6 +502,10 @@ export interface IpcResponses {
       date: string;
       graph: string;
       graphExtra?: string[];
+      refs?: Array<{
+        name: string;
+        kind: 'head' | 'branch' | 'remote' | 'tag' | 'other';
+      }>;
     }>;
   };
   'git:show': { patch: string; isBinary: boolean };

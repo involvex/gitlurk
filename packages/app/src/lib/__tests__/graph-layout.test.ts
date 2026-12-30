@@ -74,6 +74,39 @@ describe('layoutCommitGraph', () => {
   test('empty input produces empty output', () => {
     expect(layoutCommitGraph([])).toEqual([]);
   });
+
+  test('captured all-branches prefixes keep merge fork and collapse', () => {
+    // Scratch repo: unmerged feature tip, then main merge of merged-feat.
+    // Prefixes match GitService::log after line.trim() (`%m` is `>`).
+    const layouts = layoutCommitGraph([
+      { graph: '* >' },
+      { graph: '*   >' },
+      { graph: '| * >', graphExtra: ['|\\'] },
+      { graph: '* >', graphExtra: ['|/'] },
+      { graph: '* >' },
+    ]);
+
+    expect(layouts[0].nodeX).toBe(0);
+    expect(layouts[1].nodeX).toBe(0);
+    expect(layouts[2].inCols).toEqual([0]);
+    expect(layouts[2].moves).toContainEqual({ from: 0, to: 2 });
+    expect(layouts[2].nodeX).toBe(2);
+    expect(layouts[2].outCols).toEqual([0, 2]);
+    expect(layouts[3].moves).toContainEqual({ from: 2, to: 0 });
+    expect(layouts[3].nodeX).toBe(0);
+    expect(layouts[3].outCols).toEqual([0]);
+  });
+
+  test('captured octopus prefixes still place commit nodes', () => {
+    const layouts = layoutCommitGraph([
+      { graph: '*-.   >' },
+      { graph: '| | * >', graphExtra: ['|\\ \\'] },
+      { graph: '| * >', graphExtra: ['| |/', '|/|'] },
+      { graph: '| * >', graphExtra: ['|/'] },
+      { graph: '*   >', graphExtra: ['|/'] },
+    ]);
+    expect(layouts.map((layout) => layout.nodeX)).toEqual([0, 4, 2, 2, 0]);
+  });
 });
 
 describe('maxGraphColumns', () => {
