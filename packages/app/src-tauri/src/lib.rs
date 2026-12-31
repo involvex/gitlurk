@@ -1,5 +1,7 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::Child;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
@@ -33,6 +35,7 @@ pub struct AppState {
     pub pty_sessions: pty_session::PtySessionManager,
     pub pending_cli_action: Mutex<Option<protocol::UrlAction>>,
     pub repo_watcher: repo_watcher::RepoWatcher,
+    cross_repo_searches: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
 }
 
 impl AppState {
@@ -49,7 +52,31 @@ impl AppState {
             pty_sessions: pty_session::PtySessionManager::new(),
             pending_cli_action: Mutex::new(None),
             repo_watcher: repo_watcher::RepoWatcher::new(),
+            cross_repo_searches: Arc::new(Mutex::new(HashMap::new())),
         }
+    }
+
+    pub fn register_cross_repo_search(&self, search_id: &str) -> Arc<AtomicBool> {
+        let token = Arc::new(AtomicBool::new(false));
+        self.cross_repo_searches
+            .lock()
+            .unwrap()
+            .insert(search_id.to_string(), token.clone());
+        token
+    }
+
+    pub fn cancel_cross_repo_search(&self, search_id: &str) -> bool {
+        match self.cross_repo_searches.lock().unwrap().get(search_id) {
+            Some(token) => {
+                token.store(true, Ordering::Relaxed);
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn unregister_cross_repo_search(&self, search_id: &str) {
+        self.cross_repo_searches.lock().unwrap().remove(search_id);
     }
 
     pub fn repos_file(&self) -> PathBuf {
@@ -475,6 +502,8 @@ pub fn run() {
             commands::git::git_add,
             commands::git::git_reset,
             commands::git::git_log,
+            commands::git::git_search_repos,
+            commands::git::git_cancel_search,
             commands::git::git_show,
             commands::git::git_blame,
             commands::git::git_compare,

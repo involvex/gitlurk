@@ -12,6 +12,8 @@ The same advisory scan now also runs before **Amend last commit** and **Create f
 
 Drop a local folder onto the GitLurk Desktop window to open it as a repository (same `git:is-repo` check as **Open**). Dropping a file or a non-repo folder shows an error instead of adding it.
 
+Search across all your stored repositories from the Repos Dashboard (or the command palette): type a repo name, commit-message words, an author, or a full/short commit SHA. Results open the repo or the exact commit in History; missing or broken repos are listed as warnings instead of failing the search. It is a local commit search over your stored repos — code (full-text) search is not included.
+
 GitLurk Desktop now lists GitHub **Issues** for the active repo in the right rail (Open / Closed). Create an issue from the panel or command palette, pick labels, close or reopen in-app, edit labels on an existing issue, and open the GitHub page from the title.
 
 GitLurk Desktop History can load older commits beyond the first page. Use **Load older** at the bottom of the History list to grow the branch graph in place (same topology prefix, up to 2000 commits).

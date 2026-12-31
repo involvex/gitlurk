@@ -49,17 +49,17 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 
 ### v0.2.2 — GitHub & platform depth
 
-| #   | Item                                       | Effort | Anchor (proof it's doable)                                                                                      | Caveat                                                                                       |
-| --- | ------------------------------------------ | ------ | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 9   | Issue list / create / close — ✅ DONE      | M      | `github:list-issues`/`create-issue`/`update-issue` + Issues panel / Create issue dialog                         | Assignees/milestones still deferred; labels ship on create and full-set edit                 |
-| 12  | List forks + create PR from fork — ✅ DONE | M      | `github:list-forks` + Developer panel List forks; Create PR targets `upstream`/parent with `owner:branch` head  | Lists the signed-in user's forks (first 100); parent from `upstream` or GitHub repo metadata |
-| 17  | Read-only visual branch graph — ✅ DONE    | M      | History **All branches** toggle + `git:log` `allBranches` (`--branches --tags --remotes HEAD`) + `%D` ref chips | Drag-and-drop merge/rebase still deferred                                                    |
-| 19  | AI review of staged changes                | M      | `ai.rs` + `git:diff`/`git:show` + `build_diff_summary`                                                          | Render findings beside `DiffPanel`; advisory only                                            |
-| 35  | Cross-repo name/commit search              | M      | `RepoEntry` store + `git:log` per repo; Discover remote search exists                                           | **Full-text code search deferred**                                                           |
-| 51  | Tray notification deep links               | M      | `dispatcher.openNotification` + `parseGitHubPullUrl` + tray-action handling exist                               | OS notification click needs Tauri v2 API verification                                        |
-| 30  | Secret scanning (advisory) — ✅ DONE       | S–M    | `lib/secret-scan.ts` + commit/amend/fixup staged `git:diff` scan; App-root redacted ConfirmDialog               | Advisory only; hook integration deferred                                                     |
-| 22  | Git hooks management                       | M      | `dev:git-config-set core.hooksPath` + `fs:read-file` exist                                                      | **Do not relax `fs:write-file` blindly**; add scoped hook channel                            |
-| 49  | Drag & drop folder open — ✅ DONE          | S      | Tauri `onDragDropEvent` + `dispatcher.openRepoPath` / `git:is-repo`                                             | First dropped path only; HTML5 `DataTransfer` is unused                                      |
+| #   | Item                                       | Effort | Anchor (proof it's doable)                                                                                                                                           | Caveat                                                                                       |
+| --- | ------------------------------------------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 9   | Issue list / create / close — ✅ DONE      | M      | `github:list-issues`/`create-issue`/`update-issue` + Issues panel / Create issue dialog                                                                              | Assignees/milestones still deferred; labels ship on create and full-set edit                 |
+| 12  | List forks + create PR from fork — ✅ DONE | M      | `github:list-forks` + Developer panel List forks; Create PR targets `upstream`/parent with `owner:branch` head                                                       | Lists the signed-in user's forks (first 100); parent from `upstream` or GitHub repo metadata |
+| 17  | Read-only visual branch graph — ✅ DONE    | M      | History **All branches** toggle + `git:log` `allBranches` (`--branches --tags --remotes HEAD`) + `%D` ref chips                                                      | Drag-and-drop merge/rebase still deferred                                                    |
+| 19  | AI review of staged changes                | M      | `ai.rs` + `git:diff`/`git:show` + `build_diff_summary`                                                                                                               | Render findings beside `DiffPanel`; advisory only                                            |
+| 35  | Cross-repo name/commit search — ✅ DONE    | M      | `git:search-repos` read-only per stored repo (HEAD `git log` scan + exact SHA via `rev-parse`); Dashboard panel + palette hits; missing/broken repos return warnings | **Full-text code search deferred**                                                           |
+| 51  | Tray notification deep links               | M      | `dispatcher.openNotification` + `parseGitHubPullUrl` + tray-action handling exist                                                                                    | OS notification click needs Tauri v2 API verification                                        |
+| 30  | Secret scanning (advisory) — ✅ DONE       | S–M    | `lib/secret-scan.ts` + commit/amend/fixup staged `git:diff` scan; App-root redacted ConfirmDialog                                                                    | Advisory only; hook integration deferred                                                     |
+| 22  | Git hooks management                       | M      | `dev:git-config-set core.hooksPath` + `fs:read-file` exist                                                                                                           | **Do not relax `fs:write-file` blindly**; add scoped hook channel                            |
+| 49  | Drag & drop folder open — ✅ DONE          | S      | Tauri `onDragDropEvent` + `dispatcher.openRepoPath` / `git:is-repo`                                                                                                  | First dropped path only; HTML5 `DataTransfer` is unused                                      |
 
 ### Deferred / blocked (not in v0.2.x)
 
@@ -530,7 +530,7 @@ Manage SSH keys within the app:
 
 ## Polish & Quality of Life
 
-### 35. Search Across Repos — ❌ NOT STARTED
+### 35. Search Across Repos — ✅ DONE
 
 **Priority: Medium** | **Complexity: Medium**
 
@@ -541,7 +541,7 @@ Global search functionality:
 - File name search
 - Commit message search
 
-> Note: GitHub remote repo search exists in DiscoverView; local cross-repo search does not.
+> **Have:** read-only `git:search-repos` over stored repos (`RepoEntry` paths/names): repo-name hits plus per-repo HEAD `git log` scan (subject/author/SHA), exact short/full SHA via `rev-parse --verify <hex>^{commit}`; combined limit (default 50, max 200), bounded parallelism (1–8 repos), cancellable via `git:cancel-search` (`searchId`). Missing/broken repos return `warnings` and never fail the search. Entry points: Repos Dashboard search panel and command palette commit hits; clicking a commit opens it in History. No `git grep` code search and no remote search (GitHub remote repo search stays in DiscoverView).
 
 ### 36. Recent Repositories — ✅ DONE
 

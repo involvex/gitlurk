@@ -87,6 +87,7 @@ export function HistoryPanel() {
   const [reflogEntries, setReflogEntries] = useState<ReflogRow[]>([]);
   const [pendingUndo, setPendingUndo] = useState<ReflogRow | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const [prevSelectedSha, setPrevSelectedSha] = useState(selectedCommitSha);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(480);
 
@@ -131,6 +132,15 @@ export function HistoryPanel() {
     const el = listRef.current;
     if (el) el.scrollTop = 0;
   }, [commitLogFile]);
+
+  // A commit opened from elsewhere (blame, cross-repo search) must not stay
+  // hidden behind a stale local text filter.
+  if (selectedCommitSha !== prevSelectedSha) {
+    setPrevSelectedSha(selectedCommitSha);
+    if (selectedCommitSha) {
+      setFilter('');
+    }
+  }
 
   useEffect(() => {
     const el = listRef.current;
@@ -192,6 +202,12 @@ export function HistoryPanel() {
       </div>
     );
   }
+
+  const selectedInLog = selectedCommitSha
+    ? commitLog.some(
+        (entry) => entry.sha.toLowerCase() === selectedCommitSha.toLowerCase(),
+      )
+    : false;
 
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -406,6 +422,12 @@ export function HistoryPanel() {
             </div>
           ) : (
             <>
+              {!selectedInLog ? (
+                <p className="mb-2 rounded-md border border-border bg-surface-elevated px-3 py-1.5 text-[11px] text-muted">
+                  This commit is not in the loaded history (older than the
+                  loaded prefix or on another ref) — showing its diff.
+                </p>
+              ) : null}
               <div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-border bg-surface-elevated px-3 py-1.5">
                 <span className="font-mono text-xs text-muted">
                   Commit {selectedCommitSha.slice(0, 7)}

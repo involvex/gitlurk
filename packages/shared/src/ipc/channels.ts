@@ -128,6 +128,19 @@ export interface IpcChannels {
     /** When true (and range/file are omitted), graph local branches, tags, remotes, and HEAD. */
     allBranches?: boolean;
   };
+  /** Read-only search across stored repos by name and commit (`git log`). */
+  'git:search-repos': {
+    query: string;
+    repos: Array<{ path: string; name?: string }>;
+    /** Combined hit cap (repos + commits). Defaults to 50, clamped 1–200. */
+    limit?: number;
+    /** Repositories scanned in parallel. Defaults to 4, clamped 1–8. */
+    concurrency?: number;
+    /** Caller-generated id so `git:cancel-search` can stop this search. */
+    searchId?: string;
+  };
+  /** Cancel an in-flight `git:search-repos` run by its `searchId`. */
+  'git:cancel-search': { searchId: string };
   'git:show': { path: string; sha: string; file?: string };
   /** Line-level blame for a repo-relative file (`git blame --line-porcelain`). */
   'git:blame': { path: string; file: string; rev?: string };
@@ -518,6 +531,25 @@ export interface IpcResponses {
       }>;
     }>;
   };
+  'git:search-repos': {
+    repos: Array<{ path: string; name: string; score: number }>;
+    commits: Array<{
+      repoPath: string;
+      repoName: string;
+      sha: string;
+      subject: string;
+      author: string;
+      date: string;
+      /** `sha` | `subject` | `author` */
+      matchKind: string;
+      score: number;
+    }>;
+    /** Missing/broken repos that were skipped without failing the search. */
+    warnings: Array<{ path: string; name: string; message: string }>;
+    truncated: boolean;
+    cancelled: boolean;
+  };
+  'git:cancel-search': { cancelled: boolean };
   'git:show': { patch: string; isBinary: boolean };
   'git:blame': {
     lines: Array<{

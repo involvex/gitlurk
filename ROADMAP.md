@@ -40,6 +40,7 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Done
 
+- [x] #35 Cross-repo search — `git:search-repos` read-only over stored repos (repo names + HEAD `git log`; exact short/full SHA via `rev-parse`); limit, bounded parallelism, `git:cancel-search`; missing/broken repos warn without failing; Dashboard panel + palette hits open History
 - [x] Multi-line PR suggestion ranges — composer **Start line** + `github:submit-review` `startLine`/`startSide`; `extractPatchRange` rejects cross-hunk selections
 - [x] GPG/SSH signing key detection — `dev:signing-keys` probes `gpg --list-secret-keys --with-colons` or `ssh-add -L`; Commit signing picker with free-text fallback
 - [x] Issue labels on create and edit — `github:create-issue`/`update-issue` full label set; Issues panel chips + Labels editor; assignees/milestones still deferred
