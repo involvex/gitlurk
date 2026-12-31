@@ -4,7 +4,6 @@ import { useAppStore } from '../stores';
 import { dispatcher } from '../dispatcher';
 import { ipcInvoke } from '../ipc/client';
 import { joinRepoPath } from '../lib/paths';
-import { formatSecretScanMessage } from '../lib/secret-scan';
 import type { DiffKind } from '../stores/git-ops';
 import { BlamePanel } from './BlamePanel';
 import { ComparePanel } from './ComparePanel';
@@ -125,7 +124,6 @@ export function ChangesView() {
   const compareHead = useAppStore((s) => s.compareHead);
   const fileListWidth = useAppStore((s) => s.fileListWidth);
   const pendingDiscard = useAppStore((s) => s.pendingDiscard);
-  const pendingSecretScan = useAppStore((s) => s.pendingSecretScan);
   const commitLog = useAppStore((s) => s.commitLog);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiStyle, setAiStyle] = useState('concise conventional commit');
@@ -495,21 +493,6 @@ export function ChangesView() {
         </div>
       </footer>
 
-      {pendingSecretScan ? (
-        <ConfirmDialog
-          title="Possible secrets in staged changes"
-          message={formatSecretScanMessage(
-            pendingSecretScan.findings,
-            pendingSecretScan.skippedFiles,
-          )}
-          confirmLabel="Commit anyway"
-          onCancel={() => useAppStore.getState().clearPendingSecretScan()}
-          onConfirm={() => {
-            useAppStore.getState().clearPendingSecretScan();
-            void dispatcher.commit({ skipSecretScan: true });
-          }}
-        />
-      ) : null}
       {pendingAmend ? (
         <ConfirmDialog
           title="Amend last commit?"

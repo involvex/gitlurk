@@ -14,6 +14,17 @@ export interface SecretFinding {
   preview: string;
 }
 
+export type SecretScanAction =
+  | { type: 'commit' }
+  | { type: 'amend'; message?: string }
+  | { type: 'fixup'; sha: string };
+
+export interface PendingSecretScan {
+  findings: SecretFinding[];
+  skippedFiles: number;
+  action: SecretScanAction;
+}
+
 interface SecretRule {
   id: string;
   label: string;
@@ -161,10 +172,41 @@ export function scanStagedPatch(patch: string, file: string): SecretFinding[] {
   return findings;
 }
 
+export function secretScanConfirmLabel(action: SecretScanAction): string {
+  switch (action.type) {
+    case 'commit':
+      return 'Commit anyway';
+    case 'amend':
+      return 'Amend anyway';
+    case 'fixup':
+      return 'Create fixup anyway';
+    default: {
+      const exhaustive: never = action;
+      return exhaustive;
+    }
+  }
+}
+
+function secretScanAnywayHint(action: SecretScanAction): string {
+  switch (action.type) {
+    case 'commit':
+      return 'Commit anyway only if you are sure these values are safe.';
+    case 'amend':
+      return 'Amend anyway only if you are sure these values are safe.';
+    case 'fixup':
+      return 'Create the fixup anyway only if you are sure these values are safe.';
+    default: {
+      const exhaustive: never = action;
+      return exhaustive;
+    }
+  }
+}
+
 /** Format redacted findings for the commit confirm dialog. */
 export function formatSecretScanMessage(
   findings: SecretFinding[],
   skippedFiles: number,
+  action: SecretScanAction = { type: 'commit' },
 ): string {
   const lines = [
     'Staged changes include possible secrets. This scan is advisory and can miss matches or flag harmless text.',
@@ -187,6 +229,6 @@ export function formatSecretScanMessage(
     );
   }
   lines.push('');
-  lines.push('Commit anyway only if you are sure these values are safe.');
+  lines.push(secretScanAnywayHint(action));
   return lines.join('\n');
 }

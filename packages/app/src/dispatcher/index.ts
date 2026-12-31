@@ -28,6 +28,7 @@ import {
   SECRET_SCAN_MAX_PATCH_CHARS,
   scanStagedPatch,
   type SecretFinding,
+  type SecretScanAction,
 } from '../lib/secret-scan';
 
 function getStore() {
@@ -72,6 +73,18 @@ async function scanStagedSecrets(path: string): Promise<{
     // Advisory scan must not block commit when IPC fails.
     return null;
   }
+}
+
+async function pauseIfStagedSecrets(
+  path: string,
+  action: SecretScanAction,
+): Promise<boolean> {
+  const scan = await scanStagedSecrets(path);
+  if (scan && scan.findings.length > 0) {
+    getStore().setPendingSecretScan({ ...scan, action });
+    return true;
+  }
+  return false;
 }
 
 async function persistRepos() {
@@ -1057,25 +1070,38 @@ export const dispatcher = {
     });
   },
 
+  async openRepoPath(path: string) {
+    const target = path.trim();
+    if (!target) return;
+    try {
+      const { isRepo } = await ipcInvoke('git:is-repo', { path: target });
+      if (!isRepo) {
+        getStore().setError('Selected folder is not a Git repository');
+        return;
+      }
+
+      getStore().addRepo(target);
+      await persistRepos();
+      await syncRepoWatcher(target);
+      await dispatcher.refreshStatus();
+      await dispatcher.refreshBranches();
+      await dispatcher.refreshPullRequests();
+      await dispatcher.refreshIssues();
+    } catch (error) {
+      getStore().setError(
+        error instanceof Error
+          ? error.message
+          : 'Could not open the selected path',
+      );
+    }
+  },
+
   async openLocalRepo() {
     const path = await ipcInvoke('dialog:open-directory', {
       title: 'Open Git Repository',
     });
     if (!path) return;
-
-    const { isRepo } = await ipcInvoke('git:is-repo', { path });
-    if (!isRepo) {
-      getStore().setError('Selected folder is not a Git repository');
-      return;
-    }
-
-    getStore().addRepo(path);
-    await persistRepos();
-    await syncRepoWatcher(path);
-    await dispatcher.refreshStatus();
-    await dispatcher.refreshBranches();
-    await dispatcher.refreshPullRequests();
-    await dispatcher.refreshIssues();
+    await dispatcher.openRepoPath(path);
   },
 
   async cloneRepo(
@@ -1252,9 +1278,7 @@ export const dispatcher = {
     getStore().setGitOpLoading(true);
     try {
       if (!options?.skipSecretScan) {
-        const scan = await scanStagedSecrets(path);
-        if (scan && scan.findings.length > 0) {
-          getStore().setPendingSecretScan(scan);
+        if (await pauseIfStagedSecrets(path, { type: 'commit' })) {
           return;
         }
       }
@@ -3197,11 +3221,17 @@ export const dispatcher = {
     }
   },
 
-  async amendCommit(message?: string) {
+  async amendCommit(message?: string, options?: { skipSecretScan?: boolean }) {
     const path = getStore().activeRepoPath;
     if (!path) return;
     getStore().setGitOpLoading(true);
     try {
+      if (!options?.skipSecretScan) {
+        if (await pauseIfStagedSecrets(path, { type: 'amend', message })) {
+          return;
+        }
+      }
+      getStore().clearPendingSecretScan();
       await ipcInvoke('git:commit-amend', { path, message });
       getStore().setCommitMessage('');
       await dispatcher.refreshStatus();
@@ -3216,11 +3246,17 @@ export const dispatcher = {
     }
   },
 
-  async fixupCommit(sha: string) {
+  async fixupCommit(sha: string, options?: { skipSecretScan?: boolean }) {
     const path = getStore().activeRepoPath;
     if (!path) return;
     getStore().setGitOpLoading(true);
     try {
+      if (!options?.skipSecretScan) {
+        if (await pauseIfStagedSecrets(path, { type: 'fixup', sha })) {
+          return;
+        }
+      }
+      getStore().clearPendingSecretScan();
       await ipcInvoke('git:commit-fixup', { path, sha });
       getStore().setCommitMessage('');
       await dispatcher.refreshStatus();
@@ -3232,6 +3268,30 @@ export const dispatcher = {
       );
     } finally {
       getStore().setGitOpLoading(false);
+    }
+  },
+
+  async confirmPendingSecretScan() {
+    const pending = getStore().pendingSecretScan;
+    if (!pending) return;
+    const { action } = pending;
+    getStore().clearPendingSecretScan();
+    switch (action.type) {
+      case 'commit':
+        await dispatcher.commit({ skipSecretScan: true });
+        return;
+      case 'amend':
+        await dispatcher.amendCommit(action.message, {
+          skipSecretScan: true,
+        });
+        return;
+      case 'fixup':
+        await dispatcher.fixupCommit(action.sha, { skipSecretScan: true });
+        return;
+      default: {
+        const exhaustive: never = action;
+        return exhaustive;
+      }
     }
   },
 

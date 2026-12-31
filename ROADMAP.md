@@ -7,7 +7,8 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 ## Later
 
 - [ ] Share advisory secret scanning: free announcement draft in SHARE.md
-- [ ] Advisory secret scan on amend and fixup commits
+- [ ] Share amend/fixup secret scan: free announcement draft in SHARE.md
+- [ ] Share drag-and-drop folder open: free announcement draft in SHARE.md
 - [ ] Share read-only all-branches graph: free announcement draft in SHARE.md
 - [ ] Partner Center Store resubmit — **blocked** until Authenticode (SHA256 Trusted Root) exists; do not resubmit unsigned `latest.msi`; do not convert to MSIX (see `docs/ms-store.md`)
 - [ ] Share issue list / create / close: free announcement draft in SHARE.md
@@ -39,6 +40,8 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Done
 
+- [x] Advisory secret scan on amend and fixup — `amendCommit` / `fixupCommit` reuse staged `git:diff` scan; App-root redacted confirm resumes the paused action
+- [x] #49 Drag & drop folder open — Tauri `onDragDropEvent` paths → `openRepoPath` (`git:is-repo`); extra dropped paths ignored
 - [x] #30 Secret scanning (advisory) — regex scan of staged `git:diff` added lines; redacted confirm before commit; fail-open on scan errors
 - [x] #17 Read-only visual branch graph — History **All branches** toggle (default off); `git:log` `allBranches` uses `--branches --tags --remotes HEAD` + `%D` ref chips; drag-and-drop merge/rebase deferred
 - [x] #12 List forks + create PR from fork — `github:list-forks` + Developer panel List forks; Create PR targets parent with `owner:branch` head
