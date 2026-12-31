@@ -986,6 +986,10 @@ struct ReviewCommentItem {
     #[serde(default)]
     side: Option<String>,
     #[serde(default)]
+    start_line: Option<u64>,
+    #[serde(default)]
+    start_side: Option<String>,
+    #[serde(default)]
     created_at: String,
     #[serde(default)]
     html_url: String,
@@ -1019,14 +1023,8 @@ pub fn github_list_review_comments(
     let comments: Vec<serde_json::Value> = items
         .into_iter()
         .map(|c| {
-            let side = c.side.and_then(|s| {
-                let upper = s.to_uppercase();
-                if upper == "LEFT" || upper == "RIGHT" {
-                    Some(upper)
-                } else {
-                    None
-                }
-            });
+            let side = normalize_review_side(c.side);
+            let start_side = normalize_review_side(c.start_side);
             serde_json::json!({
                 "id": c.id,
                 "user": c.user.map(|u| u.login).unwrap_or_else(|| "unknown".into()),
@@ -1035,6 +1033,8 @@ pub fn github_list_review_comments(
                 "line": c.line,
                 "originalLine": c.original_line,
                 "side": side,
+                "startLine": c.start_line,
+                "startSide": start_side,
                 "createdAt": c.created_at,
                 "htmlUrl": c.html_url,
                 "inReplyToId": c.in_reply_to_id,
@@ -1053,6 +1053,21 @@ pub struct SubmitReviewComment {
     side: String,
     #[serde(default)]
     subject_type: Option<String>,
+    #[serde(default)]
+    start_line: Option<u64>,
+    #[serde(default)]
+    start_side: Option<String>,
+}
+
+fn normalize_review_side(side: Option<String>) -> Option<String> {
+    side.and_then(|s| {
+        let upper = s.to_uppercase();
+        if upper == "LEFT" || upper == "RIGHT" {
+            Some(upper)
+        } else {
+            None
+        }
+    })
 }
 
 #[tauri::command(rename_all = "camelCase")]
@@ -1085,6 +1100,20 @@ pub fn github_submit_review(
         }
         if comment.line == 0 {
             return Err("Line comment line must be a positive number".into());
+        }
+        if let Some(start_line) = comment.start_line {
+            if start_line == 0 {
+                return Err("Line comment start line must be a positive number".into());
+            }
+            if start_line > comment.line {
+                return Err("Line comment start line must be <= line".into());
+            }
+            if let Some(start_side) = comment.start_side.as_deref() {
+                let start_upper = start_side.to_uppercase();
+                if start_upper != "LEFT" && start_upper != "RIGHT" {
+                    return Err("Line comment start side must be LEFT or RIGHT".into());
+                }
+            }
         }
     }
 
@@ -1139,6 +1168,23 @@ pub fn github_submit_review(
                         obj.as_object_mut().unwrap().insert(
                             "subject_type".into(),
                             serde_json::Value::String(st),
+                        );
+                    }
+                }
+                if let Some(start_line) = c.start_line {
+                    if start_line < c.line {
+                        let obj_mut = obj.as_object_mut().unwrap();
+                        obj_mut.insert(
+                            "start_line".into(),
+                            serde_json::Value::Number(start_line.into()),
+                        );
+                        let start_side = c
+                            .start_side
+                            .unwrap_or_else(|| c.side.clone())
+                            .to_uppercase();
+                        obj_mut.insert(
+                            "start_side".into(),
+                            serde_json::Value::String(start_side),
                         );
                     }
                 }
@@ -1522,6 +1568,38 @@ struct IssueItem {
     /// Present when the Issues API row is actually a pull request.
     #[serde(default)]
     pull_request: Option<serde_json::Value>,
+    #[serde(default)]
+    labels: Vec<LabelItem>,
+}
+
+fn issue_labels_json(labels: &[LabelItem]) -> Vec<serde_json::Value> {
+    labels
+        .iter()
+        .map(|l| {
+            serde_json::json!({
+                "name": l.name,
+                "color": l.color,
+            })
+        })
+        .collect()
+}
+
+fn normalize_issue_labels(labels: Option<Vec<String>>) -> Vec<String> {
+    let mut out = Vec::new();
+    for raw in labels.unwrap_or_default() {
+        let name = raw.trim();
+        if name.is_empty() {
+            continue;
+        }
+        if out
+            .iter()
+            .any(|existing: &String| existing.eq_ignore_ascii_case(name))
+        {
+            continue;
+        }
+        out.push(name.to_string());
+    }
+    out
 }
 
 #[tauri::command(rename_all = "camelCase")]
@@ -1570,6 +1648,7 @@ pub fn github_list_issues(
                     .user
                     .map(|u| u.login)
                     .unwrap_or_else(|| "unknown".into()),
+                "labels": issue_labels_json(&issue.labels),
             })
         })
         .collect();
@@ -1591,6 +1670,7 @@ pub fn github_create_issue(
     repo: String,
     title: String,
     body: Option<String>,
+    labels: Option<Vec<String>>,
 ) -> Result<serde_json::Value, String> {
     let trimmed = title.trim();
     if trimmed.is_empty() {
@@ -1600,10 +1680,17 @@ pub fn github_create_issue(
     let token = require_token(&state)?;
     let url = github_repos_url(&owner, &repo, &["issues"], &[])?;
     let client = github_client();
-    let payload = serde_json::json!({
+    let mut payload = serde_json::json!({
         "title": trimmed,
         "body": body.unwrap_or_default(),
     });
+    let issue_labels = normalize_issue_labels(labels);
+    if !issue_labels.is_empty() {
+        payload
+            .as_object_mut()
+            .unwrap()
+            .insert("labels".into(), serde_json::json!(issue_labels));
+    }
     let request = auth_headers(client.post(url).json(&payload), Some(&token));
     let response = request.send().map_err(|e| e.to_string())?;
     if !response.status().is_success() {
@@ -1626,18 +1713,37 @@ pub fn github_update_issue(
     owner: String,
     repo: String,
     number: u64,
-    state: String,
+    state: Option<String>,
+    labels: Option<Vec<String>>,
 ) -> Result<serde_json::Value, String> {
-    let next_state = state.trim().to_lowercase();
-    if next_state != "open" && next_state != "closed" {
-        return Err("state must be open or closed".into());
+    let next_state = state
+        .as_deref()
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty());
+    if let Some(value) = next_state.as_deref() {
+        if value != "open" && value != "closed" {
+            return Err("state must be open or closed".into());
+        }
+    }
+    if next_state.is_none() && labels.is_none() {
+        return Err("state or labels is required".into());
     }
 
     let token = require_token(&app_state)?;
     let number_str = number.to_string();
     let url = github_repos_url(&owner, &repo, &["issues", &number_str], &[])?;
     let client = github_client();
-    let payload = serde_json::json!({ "state": next_state });
+    let mut payload = serde_json::Map::new();
+    if let Some(value) = next_state {
+        payload.insert("state".into(), serde_json::Value::String(value));
+    }
+    if labels.is_some() {
+        payload.insert(
+            "labels".into(),
+            serde_json::json!(normalize_issue_labels(labels)),
+        );
+    }
+    let payload = serde_json::Value::Object(payload);
     let request = auth_headers(client.patch(url).json(&payload), Some(&token));
     let response = request.send().map_err(|e| e.to_string())?;
     if !response.status().is_success() {
@@ -1652,6 +1758,7 @@ pub fn github_update_issue(
         "state": issue.state,
         "title": issue.title,
         "url": issue.html_url,
+        "labels": issue_labels_json(&issue.labels),
     }))
 }
 

@@ -12,13 +12,13 @@ The same advisory scan now also runs before **Amend last commit** and **Create f
 
 Drop a local folder onto the GitLurk Desktop window to open it as a repository (same `git:is-repo` check as **Open**). Dropping a file or a non-repo folder shows an error instead of adding it.
 
-GitLurk Desktop now lists GitHub **Issues** for the active repo in the right rail (Open / Closed). Create an issue from the panel or command palette, close or reopen in-app, and open the GitHub page from the title.
+GitLurk Desktop now lists GitHub **Issues** for the active repo in the right rail (Open / Closed). Create an issue from the panel or command palette, pick labels, close or reopen in-app, edit labels on an existing issue, and open the GitHub page from the title.
 
 GitLurk Desktop History can load older commits beyond the first page. Use **Load older** at the bottom of the History list to grow the branch graph in place (same topology prefix, up to 2000 commits).
 
 History also has an **All branches** toggle (off by default). Turn it on to graph local branches, remotes, and tags together, with branch/tag/HEAD chips on each commit. Drag-and-drop merge/rebase is still deferred.
 
-On pull request diffs, line comments now support **Suggest change**: it inserts a GitHub ```suggestion fence seeded from the patch line so reviewers can propose an edit without leaving the app.
+On pull request diffs, line comments now support **Suggest change**: it inserts a GitHub ```suggestion fence seeded from the patch line so reviewers can propose an edit without leaving the app. Lower **Start line** in the composer to cover a contiguous range inside one hunk; GitLurk sends `startLine`/`startSide` with the review comment.
 
 PR detail also has a **Raw unified** toggle that loads the full GitHub unified diff via `github:pr-diff` when you want the whole patch at once.
 
@@ -30,7 +30,7 @@ The command palette also searches repo files as you type and opens a match in yo
 
 The repository Overview tree now shows file-type icons by extension and common names (TS, Markdown, lockfiles, folders, and more).
 
-Settings → Developer → **Commit signing** can load and save `commit.gpgSign`, `gpg.format`, and `user.signingKey` without editing git config by hand.
+Settings → Developer → **Commit signing** can load and save `commit.gpgSign`, `gpg.format`, and `user.signingKey` without editing git config by hand. Detected GPG secret keys or SSH agent public keys fill a picker; free-text entry still works if the probe finds none.
 
 Settings → Tools → **Git diff / merge presets** one-click configures global `git difftool` / `git mergetool` for VS Code, Cursor, WinMerge, Beyond Compare, or Meld.
 

@@ -227,12 +227,15 @@ export interface IpcChannels {
     repo: string;
     title: string;
     body?: string;
+    labels?: string[];
   };
   'github:update-issue': {
     owner: string;
     repo: string;
     number: number;
-    state: 'open' | 'closed';
+    state?: 'open' | 'closed';
+    /** Full desired label set. GitHub replaces existing labels. */
+    labels?: string[];
   };
   'github:list-notifications': { all?: boolean };
   'github:mark-notification-read': { id: string };
@@ -293,6 +296,9 @@ export interface IpcChannels {
       line: number;
       side: 'LEFT' | 'RIGHT';
       subjectType?: 'line' | 'file';
+      /** First line of a multi-line range; omit for a single-line comment. */
+      startLine?: number;
+      startSide?: 'LEFT' | 'RIGHT';
     }>;
   };
   'github:merge-pr': {
@@ -363,6 +369,10 @@ export interface IpcChannels {
   'dev:git-config-edit': {
     scope?: 'global' | 'local' | 'system';
     path?: string;
+  };
+  /** Probe local signing keys for the Commit signing picker. */
+  'dev:signing-keys': {
+    format?: 'openpgp' | 'ssh' | '';
   };
   'dev:export-diagnostics': { dir: string };
   'screenshot:capture': { savePath: string };
@@ -641,6 +651,7 @@ export interface IpcResponses {
       url: string;
       state: string;
       user: string;
+      labels: Array<{ name: string; color: string }>;
     }>;
   };
   'github:create-issue': {
@@ -653,6 +664,7 @@ export interface IpcResponses {
     state: string;
     title: string;
     url: string;
+    labels: Array<{ name: string; color: string }>;
   };
   'github:list-notifications': {
     notifications: Array<{
@@ -783,6 +795,8 @@ export interface IpcResponses {
       line: number | null;
       originalLine: number | null;
       side: 'LEFT' | 'RIGHT' | null;
+      startLine: number | null;
+      startSide: 'LEFT' | 'RIGHT' | null;
       createdAt: string;
       htmlUrl: string;
       inReplyToId: number | null;
@@ -904,6 +918,11 @@ export interface IpcResponses {
   'dev:git-config-get': { value: string | null };
   'dev:git-config-set': void;
   'dev:git-config-edit': void;
+  'dev:signing-keys': {
+    format: 'openpgp' | 'ssh';
+    available: boolean;
+    keys: Array<{ id: string; label: string }>;
+  };
   'dev:export-diagnostics': { path: string };
   'screenshot:capture': void;
 }

@@ -7,7 +7,11 @@ import {
   mergeMethodLabel,
   type MergeMethod,
 } from '../lib/pr-actions';
-import { extractPatchLine, insertSuggestion } from '../lib/pr-suggestion';
+import {
+  extractPatchLine,
+  extractPatchRange,
+  insertSuggestion,
+} from '../lib/pr-suggestion';
 import { filterCiRuns } from '../lib/workflow-files';
 import { useAppStore } from '../stores';
 import type { PullRequestReviewComment } from '../stores/git-ops';
@@ -56,6 +60,9 @@ function LineCommentComposer({
   line,
   side,
   lineText,
+  rangeText,
+  startLine,
+  onStartLineChange,
   onClose,
 }: {
   path: string;
@@ -63,17 +70,48 @@ function LineCommentComposer({
   side: 'LEFT' | 'RIGHT';
   /** Current file line text from the PR patch; seeds a suggestion fence. */
   lineText: string | null;
+  /** Contiguous same-hunk range text when startLine < line. */
+  rangeText: string | null;
+  startLine: number;
+  onStartLineChange: (startLine: number) => void;
   onClose: () => void;
 }) {
   const [body, setBody] = useState('');
   const gitLoading = useAppStore((s) => s.loading);
-  const canSuggest = lineText != null;
+  const isRange = startLine < line;
+  const seedText = isRange ? rangeText : lineText;
+  const canSuggest = seedText != null;
+  const rangeInvalid = isRange && rangeText == null;
 
   return (
     <div className="m-1 rounded-md border border-border bg-surface p-2 shadow-sm">
       <p className="mb-1 text-[10px] text-muted">
-        Comment on {sideLabel(side)} line {line}
+        {isRange
+          ? `Comment on ${sideLabel(side)} lines ${startLine}–${line}`
+          : `Comment on ${sideLabel(side)} line ${line}`}
       </p>
+      <label className="mb-1.5 flex items-center gap-1.5 text-[10px] text-muted">
+        Start line
+        <input
+          type="number"
+          min={1}
+          max={line}
+          value={startLine}
+          onChange={(e) => {
+            const next = Number(e.target.value);
+            if (!Number.isFinite(next)) return;
+            onStartLineChange(Math.max(1, Math.min(line, Math.trunc(next))));
+          }}
+          className="w-16 rounded border border-border bg-surface-elevated px-1 py-0.5 text-[11px] text-foreground"
+          aria-label="Suggestion range start line"
+        />
+        <span>End {line}</span>
+      </label>
+      {rangeInvalid ? (
+        <p className="mb-1 text-[10px] text-danger">
+          Range must stay inside one diff hunk.
+        </p>
+      ) : null}
       <textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
@@ -93,11 +131,11 @@ function LineCommentComposer({
         {canSuggest ? (
           <button
             type="button"
-            disabled={gitLoading}
-            title="Insert a GitHub suggested-change fence seeded with this line"
+            disabled={gitLoading || rangeInvalid}
+            title="Insert a GitHub suggested-change fence seeded with the selected lines"
             onClick={() => {
-              if (lineText == null) return;
-              setBody((prev) => insertSuggestion(prev, lineText));
+              if (seedText == null) return;
+              setBody((prev) => insertSuggestion(prev, seedText));
             }}
             className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-surface-elevated disabled:opacity-50"
           >
@@ -106,7 +144,7 @@ function LineCommentComposer({
         ) : null}
         <button
           type="button"
-          disabled={gitLoading || !body.trim()}
+          disabled={gitLoading || !body.trim() || rangeInvalid}
           onClick={() => {
             void dispatcher
               .submitPullRequestReview({
@@ -119,6 +157,7 @@ function LineCommentComposer({
                     line,
                     side,
                     subjectType: 'line',
+                    ...(isRange ? { startLine, startSide: side } : {}),
                   },
                 ],
               })
@@ -194,6 +233,7 @@ export function PrDetailView() {
   const [widget, setWidget] = useState<{
     lineNumber: number;
     side: SplitSide;
+    startLine: number;
   } | null>(null);
   const [mergeMethod, setMergeMethod] = useState<MergeMethod>('merge');
   const [confirmAction, setConfirmAction] = useState<
@@ -589,7 +629,11 @@ export function PrDetailView() {
                         <ExistingLineComments data={data} />
                       )}
                       onAddWidgetClick={(lineNumber, side) => {
-                        setWidget({ lineNumber, side });
+                        setWidget({
+                          lineNumber,
+                          side,
+                          startLine: lineNumber,
+                        });
                       }}
                       renderWidgetLine={({ lineNumber, side, onClose }) => {
                         if (
@@ -609,12 +653,28 @@ export function PrDetailView() {
                               commentSide,
                             )
                           : null;
+                        const rangeText =
+                          selected.patch && widget.startLine < lineNumber
+                            ? extractPatchRange(
+                                selected.patch,
+                                widget.startLine,
+                                lineNumber,
+                                commentSide,
+                              )
+                            : lineText;
                         return (
                           <LineCommentComposer
                             path={selected.filename}
                             line={lineNumber}
                             side={commentSide}
                             lineText={lineText}
+                            rangeText={rangeText}
+                            startLine={widget.startLine}
+                            onStartLineChange={(startLine) =>
+                              setWidget((prev) =>
+                                prev ? { ...prev, startLine } : prev,
+                              )
+                            }
                             onClose={() => {
                               setWidget(null);
                               onClose();

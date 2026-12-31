@@ -248,7 +248,8 @@ The right rail **Pull Requests** section and the PR views let you:
   The dialog can draft the body with AI from the `base...head` diff
   (see [AI features](#ai-features)).
 - Open a PR to review its files: per-file diffs, line comments,
-  **Suggest change** (inserts a GitHub `suggestion` fence), and a
+  **Suggest change** (inserts a GitHub `suggestion` fence; lower the
+  start line to cover a contiguous range inside one hunk), and a
   **Raw unified** toggle when you want the plain patch instead of the
   rendered diff.
 - Submit reviews: approve, request changes, or comment; request
@@ -261,9 +262,9 @@ The right rail **Pull Requests** section and the PR views let you:
 
 The right rail **Issues** panel lists issues with **Open** / **Closed**
 tabs (pull-request rows are filtered out). **New issue** opens the
-Create issue dialog (title and body). Closing/reopening goes through
-the same panel actions. Assignees, milestones, and label editing from
-the app are not included yet.
+Create issue dialog (title, body, and labels). Closing/reopening and
+label edits go through the same panel actions. Assignees and milestones
+are not included yet.
 
 ### Notifications
 
@@ -346,7 +347,8 @@ and tray hotkeys; press the desired combination while capturing.
   height all drag-adjust.
 - **Developer panel:** `gh` install/auth status, `gh` config and
   aliases, git config viewer (global/local/system), commit-signing
-  (GPG) toggles that write git config, external diff/merge tool presets,
+  (GPG) toggles that write git config and a detected-key picker,
+  external diff/merge tool presets,
   and quick actions (watch run, fork, release).
 
 ## Explorer integration

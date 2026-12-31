@@ -23,6 +23,7 @@ export interface IssueItem {
   url: string;
   state: string;
   user: string;
+  labels: Array<{ name: string; color: string }>;
 }
 
 export type IssueListState = 'open' | 'closed';
