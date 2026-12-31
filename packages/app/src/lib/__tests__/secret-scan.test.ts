@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { formatSecretScanMessage, scanStagedPatch } from '../secret-scan';
+import {
+  formatSecretScanMessage,
+  scanStagedPatch,
+  secretScanConfirmLabel,
+} from '../secret-scan';
 
 function patchFor(file: string, added: string[], start = 1): string {
   const body = added.map((line) => `+${line}`).join('\n');
@@ -220,6 +224,41 @@ describe('formatSecretScanMessage', () => {
       'config.ts:4 — possible AWS access key (AKIA••••)',
     );
     expect(message).toContain('2 staged file(s) were not scanned');
+    expect(message).toContain(
+      'Commit anyway only if you are sure these values are safe.',
+    );
     expect(message).not.toContain(awsAccessKey());
+  });
+
+  test('uses amend and fixup wording for those actions', () => {
+    const findings = [
+      {
+        file: 'config.ts',
+        line: 4,
+        rule: 'AWS access key',
+        preview: 'AKIA••••',
+      },
+    ];
+    expect(formatSecretScanMessage(findings, 0, { type: 'amend' })).toContain(
+      'Amend anyway only if you are sure these values are safe.',
+    );
+    expect(
+      formatSecretScanMessage(findings, 0, {
+        type: 'fixup',
+        sha: 'abc1234deadbeef',
+      }),
+    ).toContain(
+      'Create the fixup anyway only if you are sure these values are safe.',
+    );
+  });
+});
+
+describe('secretScanConfirmLabel', () => {
+  test('names the paused git action', () => {
+    expect(secretScanConfirmLabel({ type: 'commit' })).toBe('Commit anyway');
+    expect(secretScanConfirmLabel({ type: 'amend' })).toBe('Amend anyway');
+    expect(
+      secretScanConfirmLabel({ type: 'fixup', sha: 'abc1234deadbeef' }),
+    ).toBe('Create fixup anyway');
   });
 });

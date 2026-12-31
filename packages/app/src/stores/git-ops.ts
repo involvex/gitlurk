@@ -1,6 +1,6 @@
 import type { StateCreator } from 'zustand';
 import type { IpcResponses } from '@gitlurk/shared';
-import type { SecretFinding } from '../lib/secret-scan';
+import type { PendingSecretScan } from '../lib/secret-scan';
 
 export interface GitStatus {
   staged: string[];
@@ -105,11 +105,8 @@ export interface GitOpsSlice {
   fileDiff: FileDiff | null;
   diffLoading: boolean;
   diffIgnoreWhitespace: boolean;
-  /** Redacted findings waiting for Commit anyway / Cancel; null = none. */
-  pendingSecretScan: {
-    findings: SecretFinding[];
-    skippedFiles: number;
-  } | null;
+  /** Redacted findings waiting for anyway / Cancel; null = none. */
+  pendingSecretScan: PendingSecretScan | null;
   stashes: StashEntry[];
   tags: TagEntry[];
   commitLog: CommitLogEntry[];
@@ -168,9 +165,7 @@ export interface GitOpsSlice {
   setFileDiff: (diff: FileDiff | null) => void;
   setDiffLoading: (loading: boolean) => void;
   setDiffIgnoreWhitespace: (ignore: boolean) => void;
-  setPendingSecretScan: (
-    pending: { findings: SecretFinding[]; skippedFiles: number } | null,
-  ) => void;
+  setPendingSecretScan: (pending: PendingSecretScan | null) => void;
   clearPendingSecretScan: () => void;
   setStashes: (stashes: StashEntry[]) => void;
   setTags: (tags: TagEntry[]) => void;

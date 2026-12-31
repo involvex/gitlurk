@@ -1,4 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
+import { runningInTauri } from './ipc/client';
+import { firstDroppedPath } from './lib/folder-drop';
 import { Sidebar } from './components/Sidebar';
 import { OverviewView } from './components/OverviewView';
 import { ChangesView } from './components/ChangesView';
@@ -24,6 +27,7 @@ import { OnboardingDialog } from './components/OnboardingDialog';
 import { WhatsNewDialog } from './components/WhatsNewDialog';
 import { UpdateDialog } from './components/UpdateDialog';
 import { ResizeHandle } from './components/ResizeHandle';
+import { SecretScanConfirmDialog } from './components/SecretScanConfirmDialog';
 import { Toast } from './components/Toast';
 import { dispatcher } from './dispatcher';
 import { useAppStore } from './stores';
@@ -39,6 +43,7 @@ export function App() {
   const unreadNotifications = useAppStore((s) => s.unreadNotifications);
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
   const hotkeyCommandPalette = useAppStore((s) => s.hotkeyCommandPalette);
+  const [dropActive, setDropActive] = useState(false);
 
   useEffect(() => {
     void dispatcher.initialize();
@@ -61,6 +66,60 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (!runningInTauri()) return;
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+    void getCurrentWebview()
+      .onDragDropEvent((event) => {
+        if (cancelled) return;
+        const payload = event.payload;
+        switch (payload.type) {
+          case 'enter':
+          case 'over':
+            setDropActive(true);
+            return;
+          case 'leave':
+            setDropActive(false);
+            return;
+          case 'drop': {
+            setDropActive(false);
+            const path = firstDroppedPath(payload.paths);
+            if (path) {
+              void dispatcher.openRepoPath(path).catch((error: unknown) => {
+                useAppStore
+                  .getState()
+                  .setError(
+                    error instanceof Error
+                      ? error.message
+                      : 'Could not open the dropped path',
+                  );
+              });
+            }
+            return;
+          }
+          default: {
+            const exhaustive: never = payload;
+            return exhaustive;
+          }
+        }
+      })
+      .then((fn) => {
+        if (cancelled) {
+          fn();
+          return;
+        }
+        unlisten = fn;
+      })
+      .catch(() => {
+        // Vite-only or permission failure: skip native folder drop.
+      });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
   }, []);
 
   return (
@@ -305,6 +364,14 @@ export function App() {
       <OnboardingDialog />
       <WhatsNewDialog />
       <UpdateDialog />
+      <SecretScanConfirmDialog />
+      {dropActive ? (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="rounded-lg border border-border bg-surface px-6 py-4 text-sm font-medium shadow-xl">
+            Drop folder to open
+          </div>
+        </div>
+      ) : null}
       <Toast />
     </div>
   );
