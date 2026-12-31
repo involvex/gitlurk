@@ -114,3 +114,38 @@ Open **Settings → Developer** in GitLurk Desktop for:
 | `GITLURK_DESKTOP_EXE`   | Path to `gitlurk-desktop.exe`                    |
 | `CARGO_TARGET_DIR`      | Cargo output directory for dev binary resolution |
 | `EDITOR` / `GIT_EDITOR` | Editor for `gitlurk git config edit`             |
+
+## Verified behavior (v0.1.13)
+
+Behavior below was checked against the built CLI (`--help`,
+`--version`, and `open` against an installed desktop app):
+
+- **Global flags are stripped anywhere.** `-h`/`--help` and
+  `-V`/`--version` are removed from argv before dispatch, so
+  `gitlurk --version` prints `gitlurk 0.1.13` plus the `gh` version
+  line when `gh` is installed, and `gitlurk --help` / `gitlurk help`
+  prints the usage text shown at the top of this page's
+  `print-usage` source.
+- **Unknown commands** print the usage text and exit with code `1`.
+- **`open` resolution order** (first match wins):
+  1. `GITLURK_DESKTOP_EXE` (legacy `MYGIT_DESKTOP_EXE` also honored)
+  2. `$CARGO_TARGET_DIR/release/gitlurk-desktop.exe`, then `debug/`
+  3. `target-dir` parsed from the monorepo `.cargo/config.toml`
+  4. `packages/app/src-tauri/target/{release,debug}` in a checkout
+  5. Fallback: spawn `bun run --filter @gitlurk/app tauri dev
+--release --no-watch -- <arg>` from the monorepo root (detached;
+     needs Bun + Rust, errors are not surfaced to the terminal)
+
+  The desktop app receives `--open-local=<absolute-path>` (or
+  `--clone=<url>` / a `gitlurk://` URL for `url`), matching
+  `registry.rs::parse_cli_args` in the Tauri backend.
+
+- **Completions** (`gitlurk completions powershell`) complete the
+  top-level verbs: `open`, `clone`, `url`, `watch`, `fork`, `runs`,
+  `gh`, `repo`, `release`, `alias`, `config`, `skill`, `git`,
+  `install-desktop`, `completions`, `help`, plus `--help`/`--version`.
+- **`gh` passthrough** requires `gh` on `PATH`; shortcuts (`runs`,
+  `watch`, `fork`, …) are thin wrappers documented in the table above.
+  Run `gitlurk gh --help` for gh's own help text.
+- **Git config scopes:** `list` accepts `--global|--local|--system`;
+  `get`/`set`/`edit` accept `--global|--local` (local is default).

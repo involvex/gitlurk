@@ -3,12 +3,13 @@
 **Windows-focused Git client** — Pull Requests, CI monitoring, notifications, AI commit messages, and an embedded terminal. Built with Tauri 2, React, and TypeScript.
 
 <p align="center">
-  <img src="assets/ui.png" alt="GitLurk Desktop main workspace" width="800">
+  <img src="assets/screenshot-main.png" alt="GitLurk Desktop main workspace" width="800">
 </p>
 
-[![Version](https://img.shields.io/badge/version-0.1.9-blue)](https://github.com/involvex/gitlurk/releases)
+[![Version](https://img.shields.io/badge/version-0.1.13-blue)](https://github.com/involvex/gitlurk/releases) <!-- pragma: allowlist secret -->
+[![Microsoft Store](https://img.shields.io/badge/Microsoft%20Store-Git%20Lurk-0078D6)](https://apps.microsoft.com/detail/9NF5Z1126SL6) <!-- pragma: allowlist secret -->
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows-0078D6)](https://github.com/involvex/gitlurk)
+[![Platform](https://img.shields.io/badge/platform-Windows-0078D6)](https://github.com/involvex/gitlurk) <!-- pragma: allowlist secret -->
 
 ---
 
@@ -16,20 +17,40 @@
 
 ### Git Operations
 
-Stage, unstage, and discard files — per-file, per-hunk, or in bulk. Commit, pull, push, and fetch from a unified workspace.
+Stage, unstage, and discard files — per-file, per-hunk, or per-line. Commit, pull, push, and fetch from a unified workspace. Screenshots below were captured from v0.1.13 against a disposable test repository.
+
+<p align="center">
+  <img src="assets/screenshot-changes-diff.png" alt="Changes view with per-hunk and per-line staging" width="800">
+</p>
+
+<p align="center">
+  <img src="assets/screenshot-history.png" alt="History view with commit graph and reflog undo" width="800">
+</p>
 
 - **Changes view** with staged, unstaged, and untracked file lists
 - **Diff viewer** with syntax highlighting (unified and side-by-side)
 - **Commit history** with branch topology graph and per-commit diffs
 - **Branch management** — create, checkout, and visual branch graph
 - **Stash panel** — push, pop, and drop stashes
+- **Line-level staging** — select individual lines inside a hunk, stage one hunk, discard a hunk
+- **History extras** — per-file history, **All branches** graph, Load older, cherry-pick, revert, amend, and fixup commits
+- **Reflog undo** — History → **Undo via reflog…** lists recent HEAD moves and hard-resets to a chosen entry (it refuses the current HEAD)
+- **Blame & compare** — per-line blame in Changes (click a SHA to jump to History) and branch-vs-branch compare with ahead/behind
+- **Branches, remotes & tags** — create, rename, delete (with merged/upstream-gone cleanup candidates), remotes list/add/remove/set-url, tags, merge/rebase with abort
+- **Worktrees** — list, add, and remove linked worktrees from the Branch panel
+- **Submodules** — status, Init, and Update (all or per path) in the Branch panel
+- **Git LFS** — status, install, and track patterns (e.g. `*.psd`) in the Branch panel; a missing `git-lfs` shows as not installed instead of an error
+- **Advisory secret scan** — before commit/amend/fixup, staged additions are scanned for likely secrets; findings pause the action behind a redacted confirmation (scan errors fail open, see [User guide](docs/user-guide.md#stage-review-and-commit))
 - **File tree browser** — explore the repo from within the app
+
+![Branch panel sections: remotes, worktrees, submodules, and Git LFS](assets/screenshot-branches.png)
 
 ### GitHub Integration
 
 Connect your GitHub account to manage pull requests, notifications, and explore repositories without leaving the app.
 
-- **Pull Requests** — list, create (including from a fork into the parent repo), review diffs, leave line comments, approve or request changes, and merge/close/reopen in-app
+- **Pull Requests** — list, create (including from a fork into the parent repo), review diffs, leave line comments (including GitHub suggested-change fences), approve or request changes, toggle a raw unified diff, and merge/close/reopen in-app
+- **Issues** — right-rail Issues panel with Open/Closed tabs and an in-app Create issue dialog
 - **Notifications** — desktop toasts and in-app notification panel with mark-as-read
 - **Discover Hub** — activity feed, repository search, trending repos, and your repos
 - **Device Flow auth** — secure OAuth sign-in via GitHub.com, tokens stored in Windows Credential Manager
@@ -114,6 +135,7 @@ Extend GitLurk with plugins from the marketplace. Plugins run in sandboxed child
 - **Protocol allowlist** — `gitlurk://` protocol only accepts `github.com` hosts
 - **Token storage** — credentials stored in Windows Credential Manager, never exposed to the renderer
 - **Plugin sandboxing** — child processes with declared permissions, no filesystem access by default
+- **Secret scanning (advisory)** — regex scan of staged additions on commit/amend/fixup with redacted findings; it can miss secrets and flag harmless text, so treat a clean scan as a hint, not a guarantee
 
 [Security model →](docs/security.md)
 
@@ -129,12 +151,40 @@ Extend GitLurk with plugins from the marketplace. Plugins run in sandboxed child
 
 ### Install
 
-Download the latest installer from [Releases](https://github.com/involvex/gitlurk/releases):
+**Fastest path — Microsoft Store:** get **Git Lurk** from the <!-- pragma: allowlist secret -->
+[Microsoft Store](https://apps.microsoft.com/detail/9NF5Z1126SL6). The Store <!-- pragma: allowlist secret -->
+package is the packaged (MSIX) build, automatically updated through the
+Microsoft Store app — no in-app updater runs in that build (see the
+comparison below).
+
+Or download the latest installer from GitHub Releases:
 
 | Installer                     | Format         |
 | ----------------------------- | -------------- |
 | **GitLurk.Desktop.msi**       | Windows MSI    |
 | **GitLurk.Desktop-setup.exe** | NSIS installer |
+
+#### Store vs. MSI vs. NSIS — which should you pick?
+
+|                | Microsoft Store         | GitHub Releases MSI       | GitHub Releases NSIS (setup.exe) |
+| -------------- | ----------------------- | ------------------------- | -------------------------------- |
+| Package        | Packaged MSIX app       | Windows Installer (MSI)   | NSIS setup EXE                   |
+| Source         | Microsoft Store         | GitHub Releases           | GitHub Releases                  |
+| Signing        | Re-signed by the Store  | Unsigned MSI              | Unsigned EXE                     |
+| Updates        | Automatic via the Store | In-app updater (signed)   | In-app updater (signed)          |
+| In-app updater | Disabled by design      | Enabled                   | Enabled                          |
+| Best for       | Most users, zero upkeep | Scripted / fleet installs | Interactive installs             |
+
+Notes:
+
+- In-app updates for MSI/NSIS verify a Tauri updater signature (minisign)
+  against `latest.json`; that is **not** a Windows Authenticode signature.
+  SmartScreen may still warn on first launch of MSI/NSIS downloads.
+- The Store build ships with the self-updater disabled
+  (`tauri.store.conf.json`); updates arrive only through the Microsoft
+  Store, so never mix channels on one machine expecting a single updater.
+- All channels include the same app features; the difference is packaging,
+  signing, and how updates arrive — not functionality.
 
 **All-in-one scripts** (desktop app; optional CLI + browser extension):
 
@@ -176,7 +226,7 @@ The browser extension zip is published as `gitlurk-extension.zip` on each releas
 ### GitHub Sign-In
 
 1. Click **Sign In** in the sidebar
-2. Enter the code at `https://github.com/login/device`
+2. Enter the code at `https://github.com/login/device` <!-- pragma: allowlist secret -->
 3. Pull requests, notifications, and discover features unlock automatically
 
 ---
@@ -222,8 +272,10 @@ bun test                  # Run all tests
 
 [Architecture docs →](docs/architecture.md)
 
+[User guide →](docs/user-guide.md) · [Troubleshooting →](docs/troubleshooting.md) · [Contributing →](CONTRIBUTING.md)
+
 ---
 
 ## License
 
-MIT © [GitLurk](https://github.com/involvex/gitlurk)
+MIT © [GitLurk](https://github.com/involvex/gitlurk) <!-- pragma: allowlist secret -->
