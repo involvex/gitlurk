@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useAppStore } from '../stores';
 import { dispatcher } from '../dispatcher';
+import { CrossRepoSearchPanel } from './CrossRepoSearchPanel';
 import { RepoCard } from './RepoCard';
 
 export function ReposDashboardView() {
@@ -49,6 +50,7 @@ export function ReposDashboardView() {
           {fetching ? 'Refreshing…' : 'Refresh all'}
         </button>
       </div>
+      <CrossRepoSearchPanel />
       <div className="min-h-0 flex-1 overflow-auto p-4">
         {repos.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border p-8 text-center">

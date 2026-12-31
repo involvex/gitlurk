@@ -28,6 +28,13 @@ export interface IssueItem {
 
 export type IssueListState = 'open' | 'closed';
 
+export type CrossRepoSearchRepoHit =
+  IpcResponses['git:search-repos']['repos'][number];
+export type CrossRepoSearchCommitHit =
+  IpcResponses['git:search-repos']['commits'][number];
+export type CrossRepoSearchWarningItem =
+  IpcResponses['git:search-repos']['warnings'][number];
+
 export type PullRequestDetail = IpcResponses['github:get-pr'];
 export type PullRequestFile = IpcResponses['github:pr-files']['files'][number];
 export type PullRequestReview =
@@ -132,6 +139,14 @@ export interface GitOpsSlice {
   compareAhead: number;
   compareBehind: number;
   compareLoading: boolean;
+  /** Cross-repo search (repo names + commits over all stored repos). */
+  crossRepoSearchQuery: string;
+  crossRepoSearchRepos: CrossRepoSearchRepoHit[];
+  crossRepoSearchCommits: CrossRepoSearchCommitHit[];
+  crossRepoSearchWarnings: CrossRepoSearchWarningItem[];
+  crossRepoSearchLoading: boolean;
+  crossRepoSearchTruncated: boolean;
+  crossRepoSearchCancelled: boolean;
   // Gitignore Editor
   gitignoreTemplates: GitignoreTemplate[];
   gitignoreTemplatesLoading: boolean;
@@ -190,6 +205,11 @@ export interface GitOpsSlice {
   setCompareBehind: (compareBehind: number) => void;
   setCompareLoading: (compareLoading: boolean) => void;
   clearCompare: () => void;
+  setCrossRepoSearchQuery: (query: string) => void;
+  setCrossRepoSearchResult: (result: IpcResponses['git:search-repos']) => void;
+  setCrossRepoSearchLoading: (loading: boolean) => void;
+  setCrossRepoSearchCancelled: (cancelled: boolean) => void;
+  clearCrossRepoSearch: () => void;
   // Gitignore Editor actions
   setGitignoreTemplates: (templates: GitignoreTemplate[]) => void;
   setGitignoreTemplatesLoading: (loading: boolean) => void;
@@ -249,6 +269,13 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
   compareAhead: 0,
   compareBehind: 0,
   compareLoading: false,
+  crossRepoSearchQuery: '',
+  crossRepoSearchRepos: [],
+  crossRepoSearchCommits: [],
+  crossRepoSearchWarnings: [],
+  crossRepoSearchLoading: false,
+  crossRepoSearchTruncated: false,
+  crossRepoSearchCancelled: false,
   // Gitignore Editor
   gitignoreTemplates: [],
   gitignoreTemplatesLoading: false,
@@ -333,6 +360,30 @@ export const createGitOpsSlice: StateCreator<GitOpsSlice> = (set) => ({
       compareAhead: 0,
       compareBehind: 0,
       compareLoading: false,
+    }),
+  setCrossRepoSearchQuery: (crossRepoSearchQuery) =>
+    set({ crossRepoSearchQuery }),
+  setCrossRepoSearchResult: (result) =>
+    set({
+      crossRepoSearchRepos: result.repos,
+      crossRepoSearchCommits: result.commits,
+      crossRepoSearchWarnings: result.warnings,
+      crossRepoSearchTruncated: result.truncated,
+      crossRepoSearchCancelled: result.cancelled,
+    }),
+  setCrossRepoSearchLoading: (crossRepoSearchLoading) =>
+    set({ crossRepoSearchLoading }),
+  setCrossRepoSearchCancelled: (crossRepoSearchCancelled) =>
+    set({ crossRepoSearchCancelled }),
+  clearCrossRepoSearch: () =>
+    set({
+      crossRepoSearchQuery: '',
+      crossRepoSearchRepos: [],
+      crossRepoSearchCommits: [],
+      crossRepoSearchWarnings: [],
+      crossRepoSearchLoading: false,
+      crossRepoSearchTruncated: false,
+      crossRepoSearchCancelled: false,
     }),
   // Gitignore Editor actions
   setGitignoreTemplates: (templates) => set({ gitignoreTemplates: templates }),

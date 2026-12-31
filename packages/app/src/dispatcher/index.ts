@@ -21,7 +21,14 @@ import {
 } from '../lib/fork-pr';
 import { useAppStore } from '../stores';
 import type { AiProvider } from '../stores/ui';
-import type { DiffKind } from '../stores/git-ops';
+import type { CrossRepoSearchCommitHit, DiffKind } from '../stores/git-ops';
+import {
+  buildCrossRepoSearchPayload,
+  CROSS_REPO_SEARCH_MIN_QUERY_LENGTH,
+  nextCrossRepoSearchId,
+  normalizeCrossRepoQuery,
+  planCrossRepoCommitOpen,
+} from '../lib/cross-repo-search';
 import { bundledLatestChangelog } from '../lib/whats-new';
 import {
   SECRET_SCAN_MAX_FILES,
@@ -44,6 +51,8 @@ let lastNotifiedUnread = 0;
 let repoChangeDebounce: ReturnType<typeof setTimeout> | null = null;
 let refreshInFlight = 0;
 let pendingRefreshAfterInFlight = false;
+let crossRepoSearchSeq = 0;
+let activeCrossRepoSearchId: string | null = null;
 
 async function scanStagedSecrets(path: string): Promise<{
   findings: SecretFinding[];
@@ -3205,6 +3214,89 @@ export const dispatcher = {
     } finally {
       getStore().setCommitDiffLoading(false);
     }
+  },
+
+  async searchCrossRepo(rawQuery: string) {
+    const query = normalizeCrossRepoQuery(rawQuery);
+    const store = getStore();
+    crossRepoSearchSeq += 1;
+    const seq = crossRepoSearchSeq;
+    if (activeCrossRepoSearchId) {
+      const previousId = activeCrossRepoSearchId;
+      activeCrossRepoSearchId = null;
+      void ipcInvoke('git:cancel-search', { searchId: previousId }).catch(
+        () => undefined,
+      );
+    }
+    if (query.length < CROSS_REPO_SEARCH_MIN_QUERY_LENGTH) {
+      store.clearCrossRepoSearch();
+      store.setCrossRepoSearchQuery(query);
+      return;
+    }
+    const searchId = nextCrossRepoSearchId();
+    activeCrossRepoSearchId = searchId;
+    store.setCrossRepoSearchQuery(query);
+    store.setCrossRepoSearchLoading(true);
+    store.setCrossRepoSearchCancelled(false);
+    try {
+      const payload = buildCrossRepoSearchPayload(store.repos, query);
+      const result = await ipcInvoke('git:search-repos', {
+        ...payload,
+        searchId,
+      });
+      if (seq !== crossRepoSearchSeq) return;
+      store.setCrossRepoSearchResult(result);
+    } catch (error) {
+      if (seq !== crossRepoSearchSeq) return;
+      store.clearCrossRepoSearch();
+      store.setCrossRepoSearchQuery(query);
+      store.setError(
+        error instanceof Error ? error.message : 'Cross-repo search failed',
+      );
+    } finally {
+      if (seq === crossRepoSearchSeq) {
+        store.setCrossRepoSearchLoading(false);
+        if (activeCrossRepoSearchId === searchId) {
+          activeCrossRepoSearchId = null;
+        }
+      }
+    }
+  },
+
+  cancelCrossRepoSearch() {
+    crossRepoSearchSeq += 1;
+    const searchId = activeCrossRepoSearchId;
+    activeCrossRepoSearchId = null;
+    const store = getStore();
+    store.setCrossRepoSearchLoading(false);
+    store.setCrossRepoSearchCancelled(true);
+    if (searchId) {
+      void ipcInvoke('git:cancel-search', { searchId }).catch(() => undefined);
+    }
+  },
+
+  async openCrossRepoCommit(hit: CrossRepoSearchCommitHit) {
+    const plan = planCrossRepoCommitOpen(getStore().activeRepoPath, hit);
+    if (!plan) return;
+    if (plan.needsSelectRepo) {
+      await dispatcher.selectRepo(plan.repoPath);
+    }
+    const store = getStore();
+    store.setCommitLogFile(null);
+    store.setCommitLogAllBranches(false);
+    store.setWorkspaceTab('history');
+    store.setAppMode('workspace');
+    await dispatcher.refreshCommitLog();
+    await dispatcher.loadCommitDiff(plan.sha);
+  },
+
+  async openCrossRepoRepo(path: string) {
+    const target = path.trim();
+    if (!target) return;
+    if (getStore().activeRepoPath !== target) {
+      await dispatcher.selectRepo(target);
+    }
+    getStore().setAppMode('workspace');
   },
 
   async applyPatch(

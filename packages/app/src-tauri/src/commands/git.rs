@@ -1,9 +1,13 @@
-use serde::Serialize;
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use crate::git_service::ApplyPatchMode;
-use crate::git_service::DiffKind;
-use crate::git_service::GitStatusResult;
+use crate::git_service::{
+    ApplyPatchMode, CrossRepoRef, DiffKind, GitStatusResult, CROSS_REPO_SEARCH_DEFAULT_CONCURRENCY,
+    CROSS_REPO_SEARCH_DEFAULT_LIMIT,
+};
 use crate::{validate_repo_path, AppState};
 
 #[derive(Serialize)]
@@ -369,6 +373,59 @@ pub fn git_log(
         all_branches.unwrap_or(false),
     )?;
     Ok(serde_json::json!({ "entries": entries }))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrossRepoRefInput {
+    path: String,
+    name: Option<String>,
+}
+
+/// Read-only search across stored repositories by name and commit.
+/// Runs off the UI thread; `searchId` lets `git_cancel_search` stop it.
+#[tauri::command(rename_all = "camelCase")]
+pub async fn git_search_repos(
+    state: State<'_, AppState>,
+    query: String,
+    repos: Vec<CrossRepoRefInput>,
+    limit: Option<usize>,
+    concurrency: Option<usize>,
+    search_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let search_id = search_id.filter(|id| !id.trim().is_empty());
+    let token = match &search_id {
+        Some(id) => state.register_cross_repo_search(id.trim()),
+        None => Arc::new(AtomicBool::new(false)),
+    };
+    let git = state.git.clone();
+    let refs: Vec<CrossRepoRef> = repos
+        .into_iter()
+        .map(|input| CrossRepoRef {
+            path: input.path,
+            name: input.name.unwrap_or_default(),
+        })
+        .collect();
+    let limit = limit.unwrap_or(CROSS_REPO_SEARCH_DEFAULT_LIMIT);
+    let concurrency = concurrency.unwrap_or(CROSS_REPO_SEARCH_DEFAULT_CONCURRENCY);
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        git.search_repos(&query, &refs, limit, concurrency, &token)
+    })
+    .await
+    .map_err(|e| format!("Cross-repo search failed: {e}"))?;
+    if let Some(id) = &search_id {
+        state.unregister_cross_repo_search(id.trim());
+    }
+    Ok(serde_json::to_value(result).map_err(|e| e.to_string())?)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn git_cancel_search(
+    state: State<'_, AppState>,
+    search_id: String,
+) -> Result<serde_json::Value, String> {
+    let cancelled = state.cancel_cross_repo_search(search_id.trim());
+    Ok(serde_json::json!({ "cancelled": cancelled }))
 }
 
 #[tauri::command(rename_all = "camelCase")]

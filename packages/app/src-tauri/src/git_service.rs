@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Output;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 
@@ -130,10 +131,66 @@ pub struct TagEntry {
     pub message: Option<String>,
 }
 
+#[derive(Debug, Clone)]
 pub struct GitService {
-    git_path: Mutex<Option<PathBuf>>,
-    bundled_paths: Mutex<Vec<PathBuf>>,
+    git_path: Arc<Mutex<Option<PathBuf>>>,
+    bundled_paths: Arc<Mutex<Vec<PathBuf>>>,
 }
+
+/// One stored repository to search (path plus display name from the repo list).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrossRepoRef {
+    pub path: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoSearchHit {
+    pub path: String,
+    pub name: String,
+    pub score: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitSearchHit {
+    pub repo_path: String,
+    pub repo_name: String,
+    pub sha: String,
+    pub subject: String,
+    pub author: String,
+    pub date: String,
+    /// `sha` | `subject` | `author`
+    pub match_kind: String,
+    pub score: u32,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CrossRepoSearchWarning {
+    pub path: String,
+    pub name: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrossRepoSearchResult {
+    pub repos: Vec<RepoSearchHit>,
+    pub commits: Vec<CommitSearchHit>,
+    pub warnings: Vec<CrossRepoSearchWarning>,
+    pub truncated: bool,
+    pub cancelled: bool,
+}
+
+pub const CROSS_REPO_SEARCH_DEFAULT_LIMIT: usize = 50;
+pub const CROSS_REPO_SEARCH_MAX_LIMIT: usize = 200;
+pub const CROSS_REPO_SEARCH_DEFAULT_CONCURRENCY: usize = 4;
+pub const CROSS_REPO_SEARCH_MAX_CONCURRENCY: usize = 8;
+const CROSS_REPO_SEARCH_PER_REPO_SCAN: u32 = 500;
+const CROSS_REPO_SEARCH_MAX_REPOS: usize = 500;
 
 #[derive(Debug)]
 pub struct BlobContent {
@@ -194,8 +251,8 @@ impl GitService {
 
     pub fn new() -> Self {
         Self {
-            git_path: Mutex::new(None),
-            bundled_paths: Mutex::new(Vec::new()),
+            git_path: Arc::new(Mutex::new(None)),
+            bundled_paths: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
@@ -1108,6 +1165,242 @@ impl GitService {
         Ok(entries)
     }
 
+    /// Read-only cross-repo search over stored repositories: repo names plus
+    /// commits (`git log` on HEAD, plus exact SHA resolution via `rev-parse`
+    /// for hex queries). Never writes to any repository. A missing or broken
+    /// repository becomes a warning; the remaining repositories still deliver
+    /// hits. `limit` caps the combined hits (repos first, then commits);
+    /// `concurrency` bounds how many repositories are scanned at once.
+    pub fn search_repos(
+        &self,
+        query: &str,
+        repos: &[CrossRepoRef],
+        limit: usize,
+        concurrency: usize,
+        cancelled: &AtomicBool,
+    ) -> CrossRepoSearchResult {
+        let query = query.trim();
+        let limit = limit.clamp(1, CROSS_REPO_SEARCH_MAX_LIMIT);
+        let concurrency = concurrency.clamp(1, CROSS_REPO_SEARCH_MAX_CONCURRENCY);
+        if query.is_empty() || cancelled.load(Ordering::Relaxed) {
+            return CrossRepoSearchResult {
+                repos: Vec::new(),
+                commits: Vec::new(),
+                warnings: Vec::new(),
+                truncated: false,
+                cancelled: cancelled.load(Ordering::Relaxed),
+            };
+        }
+
+        let query_lower = query.to_lowercase();
+        let hex_query = is_hex_commit_query(&query_lower);
+        let capped: Vec<&CrossRepoRef> = repos.iter().take(CROSS_REPO_SEARCH_MAX_REPOS).collect();
+
+        let mut repo_hits: Vec<RepoSearchHit> = Vec::new();
+        let mut commit_hits: Vec<CommitSearchHit> = Vec::new();
+        let mut warnings: Vec<CrossRepoSearchWarning> = Vec::new();
+
+        for chunk in capped.chunks(concurrency) {
+            if cancelled.load(Ordering::Relaxed) {
+                return finalize_cross_repo_search(repo_hits, commit_hits, warnings, limit, true);
+            }
+            let results: Vec<PerRepoSearch> = std::thread::scope(|scope| {
+                let handles: Vec<_> = chunk
+                    .iter()
+                    .map(|reference| {
+                        let service = self;
+                        let query_ref = query_lower.as_str();
+                        scope.spawn(move || {
+                            service.search_single_repo(reference, query_ref, hex_query)
+                        })
+                    })
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|handle| {
+                        handle.join().unwrap_or_else(|_| PerRepoSearch {
+                            repo_hit: None,
+                            commits: Vec::new(),
+                            warning: Some(CrossRepoSearchWarning {
+                                path: String::new(),
+                                name: String::new(),
+                                message: "Repository search failed".into(),
+                            }),
+                        })
+                    })
+                    .collect()
+            });
+            for result in results {
+                if let Some(hit) = result.repo_hit {
+                    repo_hits.push(hit);
+                }
+                commit_hits.extend(result.commits);
+                if let Some(warning) = result.warning {
+                    warnings.push(warning);
+                }
+            }
+        }
+
+        let was_cancelled = cancelled.load(Ordering::Relaxed);
+        finalize_cross_repo_search(repo_hits, commit_hits, warnings, limit, was_cancelled)
+    }
+
+    fn search_single_repo(
+        &self,
+        reference: &CrossRepoRef,
+        query_lower: &str,
+        hex_query: bool,
+    ) -> PerRepoSearch {
+        let path_str = reference.path.trim();
+        let name = repo_display_name(reference, path_str);
+        let make_warning = |message: String| CrossRepoSearchWarning {
+            path: path_str.to_string(),
+            name: name.clone(),
+            message,
+        };
+        let repo_hit =
+            repo_name_match_score(query_lower, &name, path_str).map(|score| RepoSearchHit {
+                path: path_str.to_string(),
+                name: name.clone(),
+                score,
+            });
+
+        if path_str.is_empty() {
+            return PerRepoSearch {
+                repo_hit,
+                commits: Vec::new(),
+                warning: Some(make_warning("Repository path is empty".into())),
+            };
+        }
+        let dir = Path::new(path_str);
+        if !dir.exists() {
+            return PerRepoSearch {
+                repo_hit,
+                commits: Vec::new(),
+                warning: Some(make_warning("Repository path does not exist".into())),
+            };
+        }
+
+        let mut commits: Vec<CommitSearchHit> = Vec::new();
+
+        if hex_query {
+            if let Some(hit) = self.resolve_exact_commit(dir, query_lower, &name, path_str) {
+                commits.push(hit);
+            }
+        }
+
+        let scan_arg = format!("-n{CROSS_REPO_SEARCH_PER_REPO_SCAN}");
+        let mut warning: Option<CrossRepoSearchWarning> = None;
+        match self.exec(
+            &[
+                "log",
+                "--date=short",
+                &scan_arg,
+                "--pretty=format:%H%x1f%an%x1f%ad%x1f%s",
+                "HEAD",
+            ],
+            dir,
+        ) {
+            Ok(output) if output.status.success() => {
+                for line in String::from_utf8_lossy(&output.stdout).lines() {
+                    let parts: Vec<&str> = line.split('\x1f').collect();
+                    if parts.len() < 4 {
+                        continue;
+                    }
+                    let sha = parts[0].trim();
+                    if sha.is_empty() {
+                        continue;
+                    }
+                    if let Some((match_kind, score)) =
+                        commit_match(query_lower, sha, parts[3], parts[1])
+                    {
+                        commits.push(CommitSearchHit {
+                            repo_path: path_str.to_string(),
+                            repo_name: name.clone(),
+                            sha: sha.to_string(),
+                            subject: parts[3].to_string(),
+                            author: parts[1].to_string(),
+                            date: parts[2].to_string(),
+                            match_kind: match_kind.to_string(),
+                            score,
+                        });
+                    }
+                }
+            }
+            Ok(output) => {
+                let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+                if commits.is_empty() && !is_empty_repo_message(&stderr) {
+                    warning = Some(make_warning(truncate_search_message(&stderr)));
+                }
+            }
+            Err(error) => {
+                if commits.is_empty() {
+                    warning = Some(make_warning(truncate_search_message(&error)));
+                }
+            }
+        }
+
+        PerRepoSearch {
+            repo_hit,
+            commits,
+            warning,
+        }
+    }
+
+    fn resolve_exact_commit(
+        &self,
+        dir: &Path,
+        query_lower: &str,
+        repo_name: &str,
+        repo_path: &str,
+    ) -> Option<CommitSearchHit> {
+        let rev_arg = format!("{query_lower}^{{commit}}");
+        let output = self.exec(&["rev-parse", "--verify", &rev_arg], dir).ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let full_sha = String::from_utf8_lossy(&output.stdout)
+            .trim()
+            .to_lowercase();
+        if full_sha.len() != 40 || !full_sha.chars().all(|c| c.is_ascii_hexdigit()) {
+            return None;
+        }
+        let (subject, author, date) = self
+            .exec(
+                &[
+                    "show",
+                    "-s",
+                    "--format=%s%x1f%an%x1f%ad",
+                    "--date=short",
+                    &full_sha,
+                ],
+                dir,
+            )
+            .ok()
+            .filter(|show| show.status.success())
+            .map(|show| {
+                let text = String::from_utf8_lossy(&show.stdout);
+                let first = text.lines().next().unwrap_or("");
+                let parts: Vec<&str> = first.split('\x1f').collect();
+                (
+                    parts.first().unwrap_or(&"").to_string(),
+                    parts.get(1).unwrap_or(&"").to_string(),
+                    parts.get(2).unwrap_or(&"").to_string(),
+                )
+            })
+            .unwrap_or_default();
+        Some(CommitSearchHit {
+            repo_path: repo_path.to_string(),
+            repo_name: repo_name.to_string(),
+            sha: full_sha,
+            subject,
+            author,
+            date,
+            match_kind: "sha".to_string(),
+            score: 100,
+        })
+    }
+
     pub fn show_commit(
         &self,
         dir: &Path,
@@ -1518,6 +1811,148 @@ pub struct GitConfigEntry {
     pub value: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
+}
+
+struct PerRepoSearch {
+    repo_hit: Option<RepoSearchHit>,
+    commits: Vec<CommitSearchHit>,
+    warning: Option<CrossRepoSearchWarning>,
+}
+
+fn finalize_cross_repo_search(
+    mut repo_hits: Vec<RepoSearchHit>,
+    mut commit_hits: Vec<CommitSearchHit>,
+    warnings: Vec<CrossRepoSearchWarning>,
+    limit: usize,
+    cancelled: bool,
+) -> CrossRepoSearchResult {
+    repo_hits.sort_by(|a, b| {
+        b.score
+            .cmp(&a.score)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            .then_with(|| a.path.cmp(&b.path))
+    });
+    commit_hits.sort_by(|a, b| {
+        b.score
+            .cmp(&a.score)
+            .then_with(|| b.date.cmp(&a.date))
+            .then_with(|| a.repo_name.to_lowercase().cmp(&b.repo_name.to_lowercase()))
+            .then_with(|| a.sha.cmp(&b.sha))
+    });
+
+    let mut seen: Vec<(String, String)> = Vec::new();
+    commit_hits.retain(|hit| {
+        let key = (hit.repo_path.to_lowercase(), hit.sha.to_lowercase());
+        if seen.contains(&key) {
+            false
+        } else {
+            seen.push(key);
+            true
+        }
+    });
+
+    let total = repo_hits.len() + commit_hits.len();
+    let truncated = total > limit;
+    repo_hits.truncate(limit);
+    let remaining = limit.saturating_sub(repo_hits.len());
+    commit_hits.truncate(remaining);
+
+    CrossRepoSearchResult {
+        repos: repo_hits,
+        commits: commit_hits,
+        warnings,
+        truncated,
+        cancelled,
+    }
+}
+
+fn repo_display_name(reference: &CrossRepoRef, path_str: &str) -> String {
+    let trimmed = reference.name.trim();
+    if !trimmed.is_empty() {
+        return trimmed.to_string();
+    }
+    path_str
+        .split(['/', '\\'])
+        .rev()
+        .find(|segment| !segment.trim().is_empty())
+        .unwrap_or(path_str)
+        .to_string()
+}
+
+/// Exact name beats prefix beats substring beats path-only match.
+fn repo_name_match_score(query_lower: &str, name: &str, path: &str) -> Option<u32> {
+    if query_lower.is_empty() {
+        return None;
+    }
+    let name_lower = name.to_lowercase();
+    if name_lower == query_lower {
+        return Some(30);
+    }
+    if name_lower.starts_with(query_lower) {
+        return Some(20);
+    }
+    if name_lower.contains(query_lower) {
+        return Some(10);
+    }
+    if path.to_lowercase().contains(query_lower) {
+        return Some(5);
+    }
+    None
+}
+
+fn is_hex_commit_query(query_lower: &str) -> bool {
+    (4..=40).contains(&query_lower.len()) && query_lower.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// `(match_kind, score)` for one commit against the lowercased query.
+fn commit_match(
+    query_lower: &str,
+    sha: &str,
+    subject: &str,
+    author: &str,
+) -> Option<(&'static str, u32)> {
+    let sha_lower = sha.to_lowercase();
+    if sha_lower == query_lower {
+        return Some(("sha", 100));
+    }
+    if is_hex_commit_query(query_lower) && sha_lower.starts_with(query_lower) {
+        return Some(("sha", 95));
+    }
+    let subject_lower = subject.to_lowercase();
+    if subject_lower.contains(query_lower) {
+        return Some(("subject", 50));
+    }
+    let author_lower = author.to_lowercase();
+    if author_lower.contains(query_lower) {
+        return Some(("author", 20));
+    }
+    let tokens: Vec<&str> = query_lower
+        .split_whitespace()
+        .filter(|t| !t.is_empty())
+        .collect();
+    if tokens.len() > 1 {
+        let haystack = format!("{subject_lower} {author_lower} {sha_lower}");
+        if tokens.iter().all(|token| haystack.contains(token)) {
+            return Some(("subject", 40));
+        }
+    }
+    None
+}
+
+fn is_empty_repo_message(stderr: &str) -> bool {
+    stderr.contains("does not have any commits")
+        || stderr.contains("unknown revision")
+        || stderr.contains("bad revision 'HEAD'")
+}
+
+fn truncate_search_message(message: &str) -> String {
+    let first = message.lines().next().unwrap_or("").trim();
+    let text: String = first.chars().take(240).collect();
+    if text.is_empty() {
+        "Repository could not be searched".to_string()
+    } else {
+        text
+    }
 }
 
 fn display_ref_name(full: &str) -> String {
@@ -2191,12 +2626,16 @@ fn find_bundled_git(extra_paths: &[PathBuf]) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::{
-        is_protected_branch, parse_blame_porcelain, parse_decorations, parse_left_right_count,
-        parse_lfs_ls_files, parse_lfs_track_patterns, parse_reflog, parse_remote_v,
-        parse_status_branch_header, parse_submodule_status, parse_worktree_porcelain,
-        validate_blame_rev, validate_branch_name, validate_lfs_pattern, validate_remote_name,
-        validate_remote_url, validate_repo_relative_file, validate_worktree_path, CommitLogRef,
+        commit_match, is_hex_commit_query, is_protected_branch, parse_blame_porcelain,
+        parse_decorations, parse_left_right_count, parse_lfs_ls_files, parse_lfs_track_patterns,
+        parse_reflog, parse_remote_v, parse_status_branch_header, parse_submodule_status,
+        parse_worktree_porcelain, repo_name_match_score, validate_blame_rev, validate_branch_name,
+        validate_lfs_pattern, validate_remote_name, validate_remote_url,
+        validate_repo_relative_file, validate_worktree_path, CommitLogRef, CrossRepoRef,
+        GitService,
     };
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering as AtomicOrdering};
 
     #[test]
     fn parses_plain_branch() {
@@ -2355,8 +2794,7 @@ filename src/demo.ts
 
     #[test]
     fn parses_submodule_status_lines() {
-        let sample = "\
- abcdef0123456789abcdef0123456789abcdef01 vendor/ok (v1.0.0-1-gabcdef)
+        let sample = " abcdef0123456789abcdef0123456789abcdef01 vendor/ok (v1.0.0-1-gabcdef)
 -1111111111111111111111111111111111111111 vendor/missing
 +2222222222222222222222222222222222222222 libs/changed (heads/main)
 U3333333333333333333333333333333333333333 libs/conflict
@@ -2528,5 +2966,227 @@ abcdef0123456789abcdef0123456789abcdef01 * assets/hero.psd
             parse_decorations("refs/stash"),
             vec![cref("stash", "other")]
         );
+    }
+
+    fn test_temp_dir(label: &str) -> PathBuf {
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        let unique = COUNTER.fetch_add(1, AtomicOrdering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "gitlurk-cross-repo-search-{}-{label}-{unique}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn remove_test_dir(dir: &Path) {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn run_git(dir: &Path, args: &[&str]) -> String {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .output()
+            .expect("git must be available for cross-repo search tests");
+        assert!(
+            output.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8_lossy(&output.stdout).trim().to_string()
+    }
+
+    fn make_test_repo(label: &str, subjects: &[&str]) -> PathBuf {
+        let dir = test_temp_dir(label);
+        run_git(&dir, &["init", "-q"]);
+        run_git(&dir, &["config", "user.email", "search-test@example.com"]);
+        run_git(&dir, &["config", "user.name", "Search Test"]);
+        run_git(&dir, &["config", "commit.gpgsign", "false"]);
+        for (index, subject) in subjects.iter().enumerate() {
+            std::fs::write(
+                dir.join(format!("file{index}.txt")),
+                format!("content {index}\n"),
+            )
+            .unwrap();
+            run_git(&dir, &["add", "."]);
+            run_git(&dir, &["commit", "-q", "-m", subject]);
+        }
+        dir
+    }
+
+    fn cross_ref(dir: &Path, name: &str) -> CrossRepoRef {
+        CrossRepoRef {
+            path: dir.to_string_lossy().to_string(),
+            name: name.to_string(),
+        }
+    }
+
+    #[test]
+    fn cross_repo_search_scores_repo_names() {
+        assert_eq!(
+            repo_name_match_score("alpha", "Alpha", "/x/Alpha"),
+            Some(30)
+        );
+        assert_eq!(repo_name_match_score("alp", "Alpha", "/x/Alpha"), Some(20));
+        assert_eq!(repo_name_match_score("pha", "Alpha", "/x/Alpha"), Some(10));
+        assert_eq!(
+            repo_name_match_score("repos", "Alpha", "/repos/alpha"),
+            Some(5)
+        );
+        assert_eq!(repo_name_match_score("zzz", "Alpha", "/x/Alpha"), None);
+        assert_eq!(repo_name_match_score("", "Alpha", "/x/Alpha"), None);
+    }
+
+    #[test]
+    fn cross_repo_search_matches_commits() {
+        let sha = "abc1234".to_string() + &"0".repeat(33);
+        assert_eq!(
+            commit_match("abc1234", &sha, "other", "Bob"),
+            Some(("sha", 95))
+        );
+        assert_eq!(commit_match(&sha, &sha, "other", "Bob"), Some(("sha", 100)));
+        assert_eq!(
+            commit_match("login", &sha, "Fix Login bug", "Bob"),
+            Some(("subject", 50))
+        );
+        assert_eq!(
+            commit_match("alice", &sha, "Fix bug", "Alice Liddell"),
+            Some(("author", 20))
+        );
+        assert_eq!(
+            commit_match("fix login", &sha, "Login fix", "Bob"),
+            Some(("subject", 40))
+        );
+        assert_eq!(commit_match("nope", &sha, "Fix bug", "Bob"), None);
+        assert!(is_hex_commit_query("abc1234"));
+        assert!(!is_hex_commit_query("abc"));
+        assert!(!is_hex_commit_query("zzzz"));
+        assert!(!is_hex_commit_query(&"a".repeat(41)));
+    }
+
+    #[test]
+    fn cross_repo_search_finds_repo_name_and_commit_subjects() {
+        let alpha = make_test_repo("alpha", &["initial commit", "fix login redirect"]);
+        let beta = make_test_repo("beta", &["fix login page"]);
+        let service = GitService::new();
+        let cancelled = AtomicBool::new(false);
+        let refs = vec![
+            cross_ref(&alpha, "alpha-service"),
+            cross_ref(&beta, "beta-service"),
+        ];
+
+        let by_commit = service.search_repos("login", &refs, 50, 2, &cancelled);
+        assert!(!by_commit.cancelled);
+        assert!(by_commit.warnings.is_empty(), "{:?}", by_commit.warnings);
+        assert_eq!(by_commit.commits.len(), 2);
+        assert!(by_commit
+            .commits
+            .iter()
+            .all(|hit| hit.subject.to_lowercase().contains("login")));
+
+        let by_repo = service.search_repos("alpha", &refs, 50, 2, &cancelled);
+        assert_eq!(by_repo.repos.len(), 1);
+        assert_eq!(by_repo.repos[0].name, "alpha-service");
+
+        remove_test_dir(&alpha);
+        remove_test_dir(&beta);
+    }
+
+    #[test]
+    fn cross_repo_search_warns_for_missing_and_broken_repos() {
+        let good = make_test_repo("good", &["needle in haystack"]);
+        let broken = test_temp_dir("broken");
+        std::fs::write(broken.join("README.txt"), "not a git repository\n").unwrap();
+        let missing = std::env::temp_dir().join(format!(
+            "gitlurk-cross-repo-search-missing-{}",
+            std::process::id()
+        ));
+        let service = GitService::new();
+        let cancelled = AtomicBool::new(false);
+        let refs = vec![
+            cross_ref(&good, "good-repo"),
+            CrossRepoRef {
+                path: missing.to_string_lossy().to_string(),
+                name: "ghost-repo".to_string(),
+            },
+            cross_ref(&broken, "broken-repo"),
+        ];
+
+        let result = service.search_repos("needle", &refs, 50, 2, &cancelled);
+        assert_eq!(result.commits.len(), 1);
+        assert_eq!(result.commits[0].repo_name, "good-repo");
+        assert_eq!(result.warnings.len(), 2, "{:?}", result.warnings);
+        assert!(result
+            .warnings
+            .iter()
+            .any(|w| w.name == "ghost-repo" && w.message.contains("does not exist")));
+        assert!(result.warnings.iter().any(|w| w.name == "broken-repo"));
+
+        remove_test_dir(&good);
+        remove_test_dir(&broken);
+    }
+
+    #[test]
+    fn cross_repo_search_finds_exact_full_and_short_hashes() {
+        let repo = make_test_repo("hashrepo", &["first needle", "second change"]);
+        let full = run_git(&repo, &["rev-parse", "HEAD~1"]);
+        let short = &full[..7];
+        let service = GitService::new();
+        let cancelled = AtomicBool::new(false);
+        let refs = vec![cross_ref(&repo, "hash-repo")];
+
+        for query in [full.as_str(), short, &full.to_uppercase()] {
+            let result = service.search_repos(query, &refs, 50, 1, &cancelled);
+            assert_eq!(
+                result.commits.len(),
+                1,
+                "query {query}: {:?}",
+                result.commits
+            );
+            assert_eq!(result.commits[0].sha, full);
+            assert_eq!(result.commits[0].match_kind, "sha");
+            assert_eq!(result.commits[0].subject, "first needle");
+        }
+
+        remove_test_dir(&repo);
+    }
+
+    #[test]
+    fn cross_repo_search_respects_limit_and_reports_truncation() {
+        let repo = make_test_repo("limitrepo", &["needle one", "needle two", "needle three"]);
+        let service = GitService::new();
+        let cancelled = AtomicBool::new(false);
+        let refs = vec![cross_ref(&repo, "limit-repo")];
+
+        let result = service.search_repos("needle", &refs, 2, 1, &cancelled);
+        assert!(result.repos.len() + result.commits.len() <= 2);
+        assert_eq!(result.commits.len(), 2);
+        assert!(result.truncated);
+
+        remove_test_dir(&repo);
+    }
+
+    #[test]
+    fn cross_repo_search_honours_cancellation_and_empty_query() {
+        let repo = make_test_repo("cancelrepo", &["needle here"]);
+        let service = GitService::new();
+        let refs = vec![cross_ref(&repo, "cancel-repo")];
+
+        let cancelled = AtomicBool::new(true);
+        let result = service.search_repos("needle", &refs, 50, 1, &cancelled);
+        assert!(result.cancelled);
+        assert!(result.commits.is_empty());
+        assert!(result.repos.is_empty());
+
+        let not_cancelled = AtomicBool::new(false);
+        let empty = service.search_repos("   ", &refs, 50, 1, &not_cancelled);
+        assert!(!empty.cancelled);
+        assert!(empty.commits.is_empty());
+        assert!(empty.repos.is_empty());
+        assert!(empty.warnings.is_empty());
+
+        remove_test_dir(&repo);
     }
 }

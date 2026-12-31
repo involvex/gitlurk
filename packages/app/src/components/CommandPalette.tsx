@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toolsForTarget } from '@gitlurk/shared';
 import { dispatcher } from '../dispatcher';
 import { ipcInvoke } from '../ipc/client';
+import { normalizeCrossRepoQuery } from '../lib/cross-repo-search';
 import { joinRepoPath } from '../lib/paths';
 import { collectRepoFilePaths, scoreFilePath } from '../lib/repo-file-index';
 import { useAppStore } from '../stores';
@@ -55,6 +56,9 @@ export function CommandPalette() {
   const branches = useAppStore((s) => s.branches);
   const externalTools = useAppStore((s) => s.externalTools);
   const activeRepoPath = useAppStore((s) => s.activeRepoPath);
+  const crossRepoSearchQuery = useAppStore((s) => s.crossRepoSearchQuery);
+  const crossRepoSearchCommits = useAppStore((s) => s.crossRepoSearchCommits);
+  const crossRepoSearchLoading = useAppStore((s) => s.crossRepoSearchLoading);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [wasOpen, setWasOpen] = useState(false);
@@ -102,6 +106,14 @@ export function CommandPalette() {
       cancelled = true;
     };
   }, [show]);
+
+  useEffect(() => {
+    if (!show) return;
+    const timer = setTimeout(() => {
+      void dispatcher.searchCrossRepo(query);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [show, query]);
 
   useEffect(() => {
     if (!show || !activeRepoPath) {
@@ -223,6 +235,16 @@ export function CommandPalette() {
         group: 'Git',
         keywords: 'repos ahead behind ci status',
         run: () => useAppStore.getState().setWorkspaceTab('dashboard'),
+      },
+      {
+        id: 'search-repos-commits',
+        label: 'Search repos and commits',
+        group: 'Git',
+        keywords: 'cross-repo search commits sha repository name find',
+        run: () => {
+          useAppStore.getState().setAppMode('workspace');
+          useAppStore.getState().setWorkspaceTab('dashboard');
+        },
       },
       {
         id: 'create-pr',
@@ -357,6 +379,23 @@ export function CommandPalette() {
       }
     }
 
+    if (
+      trimmed &&
+      normalizeCrossRepoQuery(crossRepoSearchQuery) ===
+        normalizeCrossRepoQuery(trimmed)
+    ) {
+      for (const hit of crossRepoSearchCommits) {
+        base.push({
+          id: `xrepo-commit-${hit.repoPath}-${hit.sha}`,
+          label: `${hit.subject || hit.sha.slice(0, 7)} · ${hit.repoName} · ${hit.sha.slice(0, 7)}`,
+          group: 'Cross-repo commits',
+          keywords: `${hit.repoName} ${hit.sha} ${hit.author} ${hit.subject}`,
+          scoreBoost: hit.score,
+          run: () => dispatcher.openCrossRepoCommit(hit),
+        });
+      }
+    }
+
     return base;
   }, [
     repos,
@@ -366,6 +405,8 @@ export function CommandPalette() {
     repoFiles,
     query,
     pluginCommands,
+    crossRepoSearchQuery,
+    crossRepoSearchCommits,
   ]);
 
   const filtered = useMemo(() => {
@@ -373,9 +414,7 @@ export function CommandPalette() {
       .map((item) => ({
         item,
         score:
-          item.group === 'Files' && item.scoreBoost != null
-            ? item.scoreBoost
-            : scoreMatch(query, item),
+          item.scoreBoost != null ? item.scoreBoost : scoreMatch(query, item),
       }))
       .filter((entry) => entry.score > 0)
       .sort(
@@ -402,7 +441,10 @@ export function CommandPalette() {
   return (
     <div
       className="fixed inset-0 z-[70] flex items-start justify-center bg-black/50 pt-[12vh]"
-      onClick={() => useAppStore.getState().setShowCommandPalette(false)}
+      onClick={() => {
+        dispatcher.cancelCrossRepoSearch();
+        useAppStore.getState().setShowCommandPalette(false);
+      }}
     >
       <div
         className="w-full max-w-xl rounded-lg border border-border bg-surface shadow-xl"
@@ -426,10 +468,11 @@ export function CommandPalette() {
               e.preventDefault();
               runSelected();
             } else if (e.key === 'Escape') {
+              dispatcher.cancelCrossRepoSearch();
               useAppStore.getState().setShowCommandPalette(false);
             }
           }}
-          placeholder="Type a command or file path…"
+          placeholder="Type a command, file path, repo, or commit…"
           className="w-full border-b border-border bg-transparent px-4 py-3 text-sm outline-none"
         />
         <p className="border-b border-border px-4 py-1.5 text-[10px] text-muted">
@@ -442,6 +485,7 @@ export function CommandPalette() {
               ? ' · indexing files…'
               : ` · ${repoFiles.length} files`
             : ''}
+          {crossRepoSearchLoading ? ' · searching repos…' : ''}
         </p>
         <ul className="max-h-80 overflow-y-auto py-2">
           {filtered.length === 0 ? (
