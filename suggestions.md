@@ -57,9 +57,9 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 | 19  | AI review of staged changes                | M      | `ai.rs` + `git:diff`/`git:show` + `build_diff_summary`                                                          | Render findings beside `DiffPanel`; advisory only                                            |
 | 35  | Cross-repo name/commit search              | M      | `RepoEntry` store + `git:log` per repo; Discover remote search exists                                           | **Full-text code search deferred**                                                           |
 | 51  | Tray notification deep links               | M      | `dispatcher.openNotification` + `parseGitHubPullUrl` + tray-action handling exist                               | OS notification click needs Tauri v2 API verification                                        |
-| 30  | Secret scanning (advisory) — ✅ DONE       | S–M    | `lib/secret-scan.ts` + `dispatcher.commit` staged `git:diff` scan; redacted ConfirmDialog                       | Advisory only; amend/fixup not gated; hook integration deferred                              |
+| 30  | Secret scanning (advisory) — ✅ DONE       | S–M    | `lib/secret-scan.ts` + commit/amend/fixup staged `git:diff` scan; App-root redacted ConfirmDialog               | Advisory only; hook integration deferred                                                     |
 | 22  | Git hooks management                       | M      | `dev:git-config-set core.hooksPath` + `fs:read-file` exist                                                      | **Do not relax `fs:write-file` blindly**; add scoped hook channel                            |
-| 49  | Drag & drop folder open                    | M      | `dispatcher.openLocalRepo` + `git:is-repo` exist                                                                | Tauri v2 `DataTransfer` file-path behavior needs verification                                |
+| 49  | Drag & drop folder open — ✅ DONE          | S      | Tauri `onDragDropEvent` + `dispatcher.openRepoPath` / `git:is-repo`                                             | First dropped path only; HTML5 `DataTransfer` is unused                                      |
 
 ### Deferred / blocked (not in v0.2.x)
 
@@ -473,8 +473,8 @@ Scan for accidentally committed secrets:
 - Pre-commit hook integration
 - Show warnings before commit
 
-> **Have:** advisory regex scan of staged `git:diff` added lines (`lib/secret-scan.ts`); commit pauses with a redacted confirm (`dispatcher.commit` + Changes ConfirmDialog); fail-open on scan errors.
-> **Missing:** git-hook / pre-commit integration; amend and fixup are not gated.
+> **Have:** advisory regex scan of staged `git:diff` added lines (`lib/secret-scan.ts`); commit, amend, and fixup pause with a redacted confirm (`dispatcher.commit` / `amendCommit` / `fixupCommit` + App-root ConfirmDialog); fail-open on scan errors.
+> **Missing:** git-hook / pre-commit integration.
 
 ---
 
@@ -674,11 +674,13 @@ Edit `.gitignore` in-app with template gallery (Node, Python, VS, macOS…).
 
 > Implemented via `GitignoreEditor.tsx` with embedded templates (32).
 
-### 49. Drag & Drop Folder Open — ❌ NOT STARTED
+### 49. Drag & Drop Folder Open — ✅ DONE
 
 **Priority: Medium** | **Complexity: Low**
 
 Drop a folder onto the window to open it as a repository.
+
+> **Have:** Tauri webview `onDragDropEvent` in `App.tsx` opens the first dropped path via `dispatcher.openRepoPath` (`git:is-repo`, same persist/refresh as Open); extra paths ignored; non-repo folders/files show the existing error.
 
 ### 50. Repos Dashboard — ✅ DONE
 

@@ -342,4 +342,5 @@ See [ROADMAP.md](ROADMAP.md) (`## Now` is the next shippable item). Feature back
 - All-in-one install: `scripts/install.ps1` / `scripts/install.sh` (desktop MSI, optional `-Cli`/`--cli`, `-Extension`/`--extension`); release workflow uploads stable `gitlurk-extension.zip`.
 - Build-dep `zip` must stay on 9+ (`deflate`); zip 9 `ZipFile::name()` returns `Result`. Dependabot `glib` 0.18 stays until Tauri/gtk-rs moves (Windows does not link gtk).
 - CodeQL `rust/cleartext-transmission` can false-positive on HTTPS `api.github.com` URLs that interpolate a username; prefer a literal https base + `Url` join.
-- Advisory secret scan: `dispatcher.commit` scans staged `git:diff` patches via `lib/secret-scan.ts` (added lines only); findings pause with a redacted confirm; fail-open on scan errors. Amend/fixup are not gated.
+- Advisory secret scan: `dispatcher.commit` / `amendCommit` / `fixupCommit` scan staged `git:diff` patches via `lib/secret-scan.ts` (added lines only); findings pause with a redacted App-root confirm that resumes the stored action; fail-open on scan errors.
+- Folder drop: Tauri `getCurrentWebview().onDragDropEvent` in `App.tsx` opens the first dropped path via `dispatcher.openRepoPath` (`git:is-repo`); Vite-only mode skips the listener.
