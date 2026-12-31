@@ -670,6 +670,7 @@ describe('github issue channels', () => {
           url: 'https://github.com/o/r/issues/7',
           state: 'open',
           user: 'alice',
+          labels: [{ name: 'bug', color: 'd73a4a' }],
         },
       ],
     } satisfies IpcResponses['github:list-issues'];
@@ -678,6 +679,7 @@ describe('github issue channels', () => {
       repo: 'r',
       title: 'New issue',
       body: 'Details',
+      labels: ['bug'],
     } satisfies IpcChannels['github:create-issue'];
     const createRes = {
       number: 8,
@@ -689,12 +691,14 @@ describe('github issue channels', () => {
       repo: 'r',
       number: 8,
       state: 'closed',
+      labels: ['bug'],
     } satisfies IpcChannels['github:update-issue'];
     const updateRes = {
       number: 8,
       state: 'closed',
       title: 'New issue',
       url: 'https://github.com/o/r/issues/8',
+      labels: [{ name: 'bug', color: 'd73a4a' }],
     } satisfies IpcResponses['github:update-issue'];
 
     expect(listReq.state).toBe('closed');

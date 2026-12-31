@@ -5,6 +5,7 @@ import {
   isGitTruthy,
   normalizeGpgFormat,
   type GpgFormat,
+  type SigningKeyOption,
 } from '../lib/gpg-config';
 import { filterCiRuns } from '../lib/workflow-files';
 import { useAppStore } from '../stores';
@@ -61,6 +62,8 @@ export function DeveloperPanel() {
   const [gpgSign, setGpgSign] = useState(false);
   const [gpgFormat, setGpgFormat] = useState<GpgFormat>('');
   const [signingKey, setSigningKey] = useState('');
+  const [signingKeys, setSigningKeys] = useState<SigningKeyOption[]>([]);
+  const [signingKeysAvailable, setSigningKeysAvailable] = useState(false);
   const [releaseTag, setReleaseTag] = useState('');
   const [releaseTitle, setReleaseTitle] = useState('');
   const [releaseNotes, setReleaseNotes] = useState('');
@@ -185,8 +188,19 @@ export function DeveloperPanel() {
         }),
       ]);
       setGpgSign(isGitTruthy(sign.value));
-      setGpgFormat(normalizeGpgFormat(format.value));
+      const nextFormat = normalizeGpgFormat(format.value);
+      setGpgFormat(nextFormat);
       setSigningKey(key.value ?? '');
+      try {
+        const probed = await ipcInvoke('dev:signing-keys', {
+          format: nextFormat,
+        });
+        setSigningKeys(probed.keys);
+        setSigningKeysAvailable(probed.available);
+      } catch {
+        setSigningKeys([]);
+        setSigningKeysAvailable(false);
+      }
       setGpgLoaded(true);
     } catch (err) {
       setStatus(
@@ -738,7 +752,8 @@ export function DeveloperPanel() {
           Reads and writes <span className="font-mono">commit.gpgSign</span>,{' '}
           <span className="font-mono">gpg.format</span>, and{' '}
           <span className="font-mono">user.signingKey</span> for the Git config
-          scope selected above. Key detection is not included yet.
+          scope selected above. Detected keys fill the picker; you can still
+          type a key id or SSH public key if the probe finds none.
         </p>
         {!gpgLoaded ? (
           <p className="text-xs text-muted">
@@ -763,7 +778,19 @@ export function DeveloperPanel() {
               </span>
               <select
                 value={gpgFormat}
-                onChange={(e) => setGpgFormat(e.target.value as GpgFormat)}
+                onChange={(e) => {
+                  const next = e.target.value as GpgFormat;
+                  setGpgFormat(next);
+                  void ipcInvoke('dev:signing-keys', { format: next })
+                    .then((probed) => {
+                      setSigningKeys(probed.keys);
+                      setSigningKeysAvailable(probed.available);
+                    })
+                    .catch(() => {
+                      setSigningKeys([]);
+                      setSigningKeysAvailable(false);
+                    });
+                }}
                 className="rounded border border-border bg-surface-elevated px-2 py-1"
               >
                 <option value="">Default (openpgp)</option>
@@ -775,6 +802,33 @@ export function DeveloperPanel() {
               <span className="text-muted">
                 Signing key (<span className="font-mono">user.signingKey</span>)
               </span>
+              {signingKeys.length > 0 ? (
+                <select
+                  value={
+                    signingKeys.some((k) => k.id === signingKey)
+                      ? signingKey
+                      : ''
+                  }
+                  onChange={(e) => {
+                    if (e.target.value) setSigningKey(e.target.value);
+                  }}
+                  className="rounded border border-border bg-surface-elevated px-2 py-1 font-mono"
+                  aria-label="Detected signing keys"
+                >
+                  <option value="">Select a detected key…</option>
+                  {signingKeys.map((key) => (
+                    <option key={key.id} value={key.id}>
+                      {key.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p className="text-muted">
+                  {signingKeysAvailable
+                    ? 'No signing keys detected for this format.'
+                    : 'Key probe unavailable (gpg or ssh-add missing).'}
+                </p>
+              )}
               <input
                 value={signingKey}
                 onChange={(e) => setSigningKey(e.target.value)}

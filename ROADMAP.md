@@ -40,6 +40,9 @@ Shippable backlog for GitLurk Desktop. Detailed feature notes live in `suggestio
 
 ## Done
 
+- [x] Multi-line PR suggestion ranges — composer **Start line** + `github:submit-review` `startLine`/`startSide`; `extractPatchRange` rejects cross-hunk selections
+- [x] GPG/SSH signing key detection — `dev:signing-keys` probes `gpg --list-secret-keys --with-colons` or `ssh-add -L`; Commit signing picker with free-text fallback
+- [x] Issue labels on create and edit — `github:create-issue`/`update-issue` full label set; Issues panel chips + Labels editor; assignees/milestones still deferred
 - [x] Advisory secret scan on amend and fixup — `amendCommit` / `fixupCommit` reuse staged `git:diff` scan; App-root redacted confirm resumes the paused action
 - [x] #49 Drag & drop folder open — Tauri `onDragDropEvent` paths → `openRepoPath` (`git:is-repo`); extra dropped paths ignored
 - [x] #30 Secret scanning (advisory) — regex scan of staged `git:diff` added lines; redacted confirm before commit; fail-open on scan errors

@@ -49,8 +49,8 @@ Stage, unstage, and discard files — per-file, per-hunk, or per-line. Commit, p
 
 Connect your GitHub account to manage pull requests, notifications, and explore repositories without leaving the app.
 
-- **Pull Requests** — list, create (including from a fork into the parent repo), review diffs, leave line comments (including GitHub suggested-change fences), approve or request changes, toggle a raw unified diff, and merge/close/reopen in-app
-- **Issues** — right-rail Issues panel with Open/Closed tabs and an in-app Create issue dialog
+- **Pull Requests** — list, create (including from a fork into the parent repo), review diffs, leave line comments (including GitHub suggested-change fences, with optional multi-line ranges), approve or request changes, toggle a raw unified diff, and merge/close/reopen in-app
+- **Issues** — right-rail Issues panel with Open/Closed tabs, label chips, and an in-app Create issue dialog with labels
 - **Notifications** — desktop toasts and in-app notification panel with mark-as-read
 - **Discover Hub** — activity feed, repository search, trending repos, and your repos
 - **Device Flow auth** — secure OAuth sign-in via GitHub.com, tokens stored in Windows Credential Manager

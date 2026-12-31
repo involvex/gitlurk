@@ -12,24 +12,24 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 
 ### v0.2.0 — Parity & polish (mostly frontend, low risk)
 
-| #   | Item                                         | Effort | Anchor (proof it's doable)                                                                                                        | Caveat                                                     |
-| --- | -------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| 4   | History pagination ("Load older") — ✅ DONE  | S      | `dispatcher.loadOlderCommits()` grows `git log -n` prefix; `HistoryPanel` Load older button; Rust cap 2000                        | Graph layout receives full loaded prefix                   |
-| 11  | PR "suggested changes" — ✅ DONE             | S      | `LineCommentComposer` **Suggest change** + `lib/pr-suggestion.ts` inserts ```suggestion fence via existing `github:submit-review` | Single-line seed from patch; no new API field              |
-| —   | Raw unified PR diff toggle — ✅ DONE         | S      | `PrDetailView` Per-file / Raw unified toggle; `dispatcher.loadPullRequestRawDiff` → `github:pr-diff`                              | Lazy-loaded; cleared on PR refresh                         |
-| —   | gh config read-back — ✅ DONE                | S      | DeveloperPanel **Get gh config** + set read-back via `dev:gh-config-get`                                                          | List/set already existed                                   |
-| —   | Screenshot capture — ✅ DONE                 | S      | `dispatcher.captureScreenshot` → `dialog:save-directory` + `screenshot:capture`; Developer panel + palette                        | PNG named with timestamp in chosen folder                  |
-| 13  | Palette file-search — ✅ DONE                | S      | `CommandPalette` indexes via `collectRepoFilePaths` + `listRepoDir`; opens with file tool or Explorer                             | Caps walk at 2000 files; shows top 40 matches              |
-| 16  | File-type icons in tree — ✅ DONE            | S      | `FileTypeIcon` + `resolveFileIcon` in Overview tree                                                                               | Extension/name map; open-in-editor already existed         |
-| 29  | GPG signing config toggles — ✅ DONE         | S–M    | Developer panel **Commit signing** loads/saves via `dev:git-config-get/set`                                                       | Key detection/verification still deferred                  |
-| 33  | External diff/merge tool presets — ✅ DONE   | S      | Settings → Tools presets write git config via `dev:git-config-set`; may enable matching ExternalTool                              | Keeps shell:run-tool `{path}` allowlist; git uses `$LOCAL` |
-| 37  | Per-repo notification preferences — ✅ DONE  | S      | `RepoEntry.notificationsEnabled` + Settings list + sidebar mute; gates fetch `maybeNotify` and muted GitHub threads               | Needs cached `githubFullName` for GH thread mute           |
-| 42  | Fixup commits — ✅ DONE                      | S      | `git:commit-fixup` + History Fixup + Changes target picker                                                                        | Needs staged changes; autosquash is still manual           |
-| 44  | Per-file history — ✅ DONE                   | S      | `git:log`/`git:show` take `file?`; History banner + Overview/Changes "View file history"                                          | Relative path only; graph lanes may be sparse              |
-| 45  | Branch cleanup (merged/stale) — ✅ DONE      | S      | `git:branch-cleanup-candidates` + `git:branch-delete`; Branch panel cleanup UI                                                    | Protects current/main/master; stale uses `-D`              |
-| 52  | Plugin-contributed commands — ✅ DONE        | S–M    | Host validates `contributes.commands`; list-installed returns them; Plugins panel + palette invoke by method id                   | Example plugin reads JSON stdin; Bun required on PATH      |
-| 10  | Workflow YAML viewer + run filters — ✅ DONE | S–M    | CI dialog Workflow tab loads `.github/workflows`; filters on dialog / PR Checks / Developer runs                                  | Matches `name:` or filename stem                           |
-| —   | CI-failure desktop notifications — ✅ DONE   | S      | Fetch poll `notify` compares previous `ciRuns` and OS-notifies newly failed/timed_out runs                                        | Respects per-repo `notificationsEnabled`                   |
+| #   | Item                                         | Effort | Anchor (proof it's doable)                                                                                                            | Caveat                                                     |
+| --- | -------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 4   | History pagination ("Load older") — ✅ DONE  | S      | `dispatcher.loadOlderCommits()` grows `git log -n` prefix; `HistoryPanel` Load older button; Rust cap 2000                            | Graph layout receives full loaded prefix                   |
+| 11  | PR "suggested changes" — ✅ DONE             | S      | `LineCommentComposer` **Suggest change** + range **Start line**; `extractPatchRange` + `github:submit-review` `startLine`/`startSide` | Range must stay inside one hunk                            |
+| —   | Raw unified PR diff toggle — ✅ DONE         | S      | `PrDetailView` Per-file / Raw unified toggle; `dispatcher.loadPullRequestRawDiff` → `github:pr-diff`                                  | Lazy-loaded; cleared on PR refresh                         |
+| —   | gh config read-back — ✅ DONE                | S      | DeveloperPanel **Get gh config** + set read-back via `dev:gh-config-get`                                                              | List/set already existed                                   |
+| —   | Screenshot capture — ✅ DONE                 | S      | `dispatcher.captureScreenshot` → `dialog:save-directory` + `screenshot:capture`; Developer panel + palette                            | PNG named with timestamp in chosen folder                  |
+| 13  | Palette file-search — ✅ DONE                | S      | `CommandPalette` indexes via `collectRepoFilePaths` + `listRepoDir`; opens with file tool or Explorer                                 | Caps walk at 2000 files; shows top 40 matches              |
+| 16  | File-type icons in tree — ✅ DONE            | S      | `FileTypeIcon` + `resolveFileIcon` in Overview tree                                                                                   | Extension/name map; open-in-editor already existed         |
+| 29  | GPG signing config toggles — ✅ DONE         | S–M    | Developer panel **Commit signing** loads/saves via `dev:git-config-get/set`                                                           | Key detection/verification still deferred                  |
+| 33  | External diff/merge tool presets — ✅ DONE   | S      | Settings → Tools presets write git config via `dev:git-config-set`; may enable matching ExternalTool                                  | Keeps shell:run-tool `{path}` allowlist; git uses `$LOCAL` |
+| 37  | Per-repo notification preferences — ✅ DONE  | S      | `RepoEntry.notificationsEnabled` + Settings list + sidebar mute; gates fetch `maybeNotify` and muted GitHub threads                   | Needs cached `githubFullName` for GH thread mute           |
+| 42  | Fixup commits — ✅ DONE                      | S      | `git:commit-fixup` + History Fixup + Changes target picker                                                                            | Needs staged changes; autosquash is still manual           |
+| 44  | Per-file history — ✅ DONE                   | S      | `git:log`/`git:show` take `file?`; History banner + Overview/Changes "View file history"                                              | Relative path only; graph lanes may be sparse              |
+| 45  | Branch cleanup (merged/stale) — ✅ DONE      | S      | `git:branch-cleanup-candidates` + `git:branch-delete`; Branch panel cleanup UI                                                        | Protects current/main/master; stale uses `-D`              |
+| 52  | Plugin-contributed commands — ✅ DONE        | S–M    | Host validates `contributes.commands`; list-installed returns them; Plugins panel + palette invoke by method id                       | Example plugin reads JSON stdin; Bun required on PATH      |
+| 10  | Workflow YAML viewer + run filters — ✅ DONE | S–M    | CI dialog Workflow tab loads `.github/workflows`; filters on dialog / PR Checks / Developer runs                                      | Matches `name:` or filename stem                           |
+| —   | CI-failure desktop notifications — ✅ DONE   | S      | Fetch poll `notify` compares previous `ciRuns` and OS-notifies newly failed/timed_out runs                                            | Respects per-repo `notificationsEnabled`                   |
 
 ### v0.2.1 — Git depth (small, well-understood Rust commands)
 
@@ -51,7 +51,7 @@ _Each item below was checked against the codebase on 2026-11-28. "Anchor" names 
 
 | #   | Item                                       | Effort | Anchor (proof it's doable)                                                                                      | Caveat                                                                                       |
 | --- | ------------------------------------------ | ------ | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 9   | Issue list / create / close — ✅ DONE      | M      | `github:list-issues`/`create-issue`/`update-issue` + Issues panel / Create issue dialog                         | Assignees/milestones/labels on issues still deferred                                         |
+| 9   | Issue list / create / close — ✅ DONE      | M      | `github:list-issues`/`create-issue`/`update-issue` + Issues panel / Create issue dialog                         | Assignees/milestones still deferred; labels ship on create and full-set edit                 |
 | 12  | List forks + create PR from fork — ✅ DONE | M      | `github:list-forks` + Developer panel List forks; Create PR targets `upstream`/parent with `owner:branch` head  | Lists the signed-in user's forks (first 100); parent from `upstream` or GitHub repo metadata |
 | 17  | Read-only visual branch graph — ✅ DONE    | M      | History **All branches** toggle + `git:log` `allBranches` (`--branches --tags --remotes HEAD`) + `%D` ref chips | Drag-and-drop merge/rebase still deferred                                                    |
 | 19  | AI review of staged changes                | M      | `ai.rs` + `git:diff`/`git:show` + `build_diff_summary`                                                          | Render findings beside `DiffPanel`; advisory only                                            |
@@ -190,8 +190,8 @@ Add issue tracking integration:
 - Assign labels, milestones, and assignees
 - Close/reopen issues
 
-> **Have:** `github:list-issues` (filters out PRs), `github:create-issue`, `github:update-issue` close/reopen; right-rail Issues panel with Open/Closed toggle + Create issue dialog.
-> **Missing:** assignees, milestones, and label assignment on issues.
+> **Have:** `github:list-issues` (filters out PRs, includes labels), `github:create-issue`/`update-issue` with optional full label set; right-rail Issues panel with Open/Closed toggle, label chips, and Create issue dialog label picker.
+> **Missing:** assignees and milestones.
 
 ### 10. GitHub Actions Workflow Viewer — ✅ DONE
 
@@ -220,8 +220,8 @@ Full PR review experience:
 - View existing review comments
 - Merge / close / reopen from the detail view
 
-> **Have:** PR file diffs in `PrDetailView.tsx`; submit Comment / Approve / Request changes via `github:submit-review`; list existing reviews via `github:list-reviews`; list and post line comments via `github:list-review-comments` + review `comments` array (DiffView + widget composer); **Suggest change** inserts a GitHub ```suggestion fence seeded from the patch line (`lib/pr-suggestion.ts`); merge (merge/squash/rebase), close, reopen, and ready-for-review via `github:merge-pr` / `github:update-pr` with mergeable gating.
-> **Missing:** multi-line suggestion ranges.
+> **Have:** PR file diffs in `PrDetailView.tsx`; submit Comment / Approve / Request changes via `github:submit-review`; list existing reviews via `github:list-reviews`; list and post line comments via `github:list-review-comments` + review `comments` array (DiffView + widget composer); **Suggest change** inserts a GitHub ```suggestion fence seeded from the patch line (`lib/pr-suggestion.ts`); multi-line ranges send `startLine`/`startSide` and `extractPatchRange` rejects cross-hunk selections; merge (merge/squash/rebase), close, reopen, and ready-for-review via `github:merge-pr` / `github:update-pr` with mergeable gating.
+> **Missing:** nothing for the listed review basics.
 
 ### 12. Fork Management — 🟡 PARTIAL
 
@@ -460,8 +460,8 @@ Sign commits and tags with GPG keys:
 - Sign commits automatically
 - Verify signatures on incoming commits
 
-> **Have:** Developer panel **Commit signing** toggles for `commit.gpgSign`, `gpg.format`, and `user.signingKey` via existing `dev:git-config-get/set` (scope shared with Git config).
-> **Missing:** key detection/listing and signature verification UI.
+> **Have:** Developer panel **Commit signing** toggles for `commit.gpgSign`, `gpg.format`, and `user.signingKey` via existing `dev:git-config-get/set` (scope shared with Git config); `dev:signing-keys` probes `gpg --list-secret-keys --with-colons` or `ssh-add -L` and fills a picker with free-text fallback.
+> **Missing:** signature verification UI.
 
 ### 30. Secret Scanning — ✅ DONE
 

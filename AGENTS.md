@@ -324,7 +324,7 @@ See [ROADMAP.md](ROADMAP.md) (`## Now` is the next shippable item). Feature back
 - `git:log` limit is clamped in Rust (`GitService::log`); History Load older raises that request in steps of 80 up to 2000 (continuous `--graph` prefix; no `--skip`).
 - History list window-renders ~40+overscan rows; `layoutCommitGraph` still runs on the full loaded prefix. `git status` uses one `-b --porcelain` call.
 - History **All branches** is opt-in and default off (`commitLogAllBranches`). `git:log` `allBranches` uses `--branches --tags --remotes HEAD` (not `--all`) plus `--decorate=full` / `%D` refs; range and file pathspecs ignore the flag. Layout still runs on the full loaded prefix when the text filter is active.
-- PR suggested changes are comment-body fences only (`lib/pr-suggestion.ts`); raw unified diff is lazy via `github:pr-diff` (cleared when PR detail refreshes).
+- PR suggested changes are comment-body fences only (`lib/pr-suggestion.ts`); multi-line ranges use optional `startLine`/`startSide` on `github:submit-review` and must stay in one hunk (`extractPatchRange`). Raw unified diff is lazy via `github:pr-diff` (cleared when PR detail refreshes).
 - Fixup commits use `git:commit-fixup` (staged index required). Per-file history: optional `file` on `git:log`/`git:show` + store `commitLogFile`.
 - Blame: `git:blame` (`--line-porcelain`); Changes BlamePanel; click SHA → History via `openBlameCommit`.
 - Compare branches: `git:compare` (`base...head` + ahead/behind); Branch Diff / Compare… → Changes ComparePanel.
@@ -332,11 +332,11 @@ See [ROADMAP.md](ROADMAP.md) (`## Now` is the next shippable item). Feature back
 - Submodules: `git:submodule-status`/`init`/`update` (status prefix parse; Init = `update --init`); Branch panel list + Init/Update all or per path.
 - Git LFS: `git:lfs-status`/`install`/`track` (external `git-lfs`; missing → `installed: false`); Branch panel status + Track pattern; no migrate.
 - AI Git help: `ai:git-help` explain-only dialog from command palette. AI PR description: `ai:generate-pr-description` from truncated `base...head` via Create PR dialog.
-- Issues: `github:list-issues`/`create-issue`/`update-issue` (list drops PR rows); right-rail Issues panel Open/Closed + Create issue dialog; assignees/milestones/labels deferred.
+- Issues: `github:list-issues`/`create-issue`/`update-issue` (list drops PR rows; labels returned on list); create/update accept a full label set because GitHub replaces labels; right-rail Issues panel Open/Closed + Create issue dialog; assignees/milestones deferred.
 - Forks: `github:list-forks` (signed-in user's forks, cap 100) + Developer panel List forks; Create PR uses `upstream` or `github:get-repo` parent and `head` `owner:branch`.
 - Branch cleanup: `git:branch-cleanup-candidates` (merged + upstream-gone) and `git:branch-delete`; never deletes current/main/master.
 - Plugin `contributes.commands` are listed by `plugins:list-installed` and invoked only if declared; host sends one JSON line on stdin to `bun` + plugin `main`.
-- Diff/merge presets live in `@gitlurk/shared` (`diffMergePresets`); Apply writes global git config. GPG signing toggles use `dev:git-config-get/set` only (no keyring IPC yet).
+- Diff/merge presets live in `@gitlurk/shared` (`diffMergePresets`); Apply writes global git config. GPG signing toggles use `dev:git-config-get/set`; `dev:signing-keys` fail-soft probes `gpg --list-secret-keys --with-colons` or `ssh-add -L` (no signature verification yet).
 - Per-repo `notificationsEnabled` (default true); mute gates fetch OS notify and GitHub threads matched by cached `githubFullName`. CI Workflow tab resolves `.github/workflows` via `name:`/stem.
 - Recreated Microsoft Store listing is a packaged app (product name **Git Lurk**, Store ID `9NF5Z1126SL6`). Upload unsigned MSIX from `scripts/build-msix.ps1` (Store re-signs; no Authenticode). That script maps the WiX cabinet through the MSI File table; 7-Zip on the `.msi` alone is the installer database, not the app. `MSIX_IDENTITY_NAME` / `MSIX_PUBLISHER` / `MSIX_PUBLISHER_DISPLAY_NAME`: process env wins, else repo `.env` (do not commit). GitHub Releases stay MSI/NSIS. License/privacy URLs stay on GitHub Pages (`involvex.github.io/gitlurk`), not `releases/download` (302).
 - All-in-one install: `scripts/install.ps1` / `scripts/install.sh` (desktop MSI, optional `-Cli`/`--cli`, `-Extension`/`--extension`); release workflow uploads stable `gitlurk-extension.zip`.

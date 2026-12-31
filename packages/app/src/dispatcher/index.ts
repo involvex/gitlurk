@@ -1576,7 +1576,28 @@ export const dispatcher = {
     await dispatcher.refreshIssues();
   },
 
-  async createIssue(input: { title: string; body?: string }) {
+  async listRepoLabels(): Promise<
+    Array<{ name: string; color: string; description: string }>
+  > {
+    const path = getStore().activeRepoPath;
+    if (!path) return [];
+    try {
+      const { url } = await ipcInvoke('git:get-remote-origin', { path });
+      if (!url) return [];
+      const parsed = parseGitHubRemoteUrl(url);
+      if (!parsed) return [];
+      const result = await ipcInvoke('github:list-labels', parsed);
+      return result.labels;
+    } catch {
+      return [];
+    }
+  },
+
+  async createIssue(input: {
+    title: string;
+    body?: string;
+    labels?: string[];
+  }) {
     const path = getStore().activeRepoPath;
     if (!path) {
       getStore().setError('No active repository');
@@ -1598,6 +1619,7 @@ export const dispatcher = {
         repo: parsed.repo,
         title: input.title,
         body: input.body,
+        labels: input.labels,
       });
       getStore().setShowCreateIssueDialog(false);
       getStore().showToast(`Created issue #${issue.number}`);
@@ -1616,7 +1638,11 @@ export const dispatcher = {
     }
   },
 
-  async updateIssue(input: { number: number; state: 'open' | 'closed' }) {
+  async updateIssue(input: {
+    number: number;
+    state?: 'open' | 'closed';
+    labels?: string[];
+  }) {
     const path = getStore().activeRepoPath;
     if (!path) {
       getStore().setError('No active repository');
@@ -1638,9 +1664,11 @@ export const dispatcher = {
         repo: parsed.repo,
         number: input.number,
         state: input.state,
+        labels: input.labels,
       });
-      const toast =
-        input.state === 'closed'
+      const toast = input.labels
+        ? `Updated labels on issue #${result.number}`
+        : input.state === 'closed'
           ? `Closed issue #${result.number}`
           : `Reopened issue #${result.number}`;
       getStore().showToast(toast);
@@ -2107,6 +2135,8 @@ export const dispatcher = {
       line: number;
       side: 'LEFT' | 'RIGHT';
       subjectType?: 'line' | 'file';
+      startLine?: number;
+      startSide?: 'LEFT' | 'RIGHT';
     }>;
   }) {
     const number = getStore().activePullNumber;

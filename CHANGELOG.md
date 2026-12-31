@@ -4,6 +4,16 @@ All notable changes to GitLurk Desktop.
 
 ## [Unreleased]
 
+- feat(app): add multi-line PR suggestion ranges
+- feat(app): detect signing keys for commit signing
+- feat(app): add issue labels on create and edit
+- docs: complete user documentation for v0.1.13 ([b584911](https://github.com/involvex/gitlurk/commit/b584911))
+- docs: record amend/fixup secret scan and folder drop ([7877831](https://github.com/involvex/gitlurk/commit/7877831))
+- feat(app): scan amend/fixup secrets and open dropped folders ([9d4a04c](https://github.com/involvex/gitlurk/commit/9d4a04c))
+
+## [v0.1.13](https://github.com/involvex/gitlurk/releases/tag/v0.1.13) - 2026-12-30
+
+- v0.1.13 ([d3d7c3d](https://github.com/involvex/gitlurk/commit/d3d7c3d))
 - test(app): assemble secret-scan fixtures at runtime ([9746018](https://github.com/involvex/gitlurk/commit/9746018))
 - feat(app): advisory secret scan of staged changes before commit ([7e5063c](https://github.com/involvex/gitlurk/commit/7e5063c))
 - docs(roadmap): mark visual branch graph done ([4568a4a](https://github.com/involvex/gitlurk/commit/4568a4a))

@@ -995,3 +995,133 @@ pub async fn dev_export_diagnostics(
     })
     .await
 }
+
+fn run_probe(program: &str, args: &[&str]) -> Option<String> {
+    let output = process_util::command(program).args(args).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+fn parse_gpg_colon_keys(output: &str) -> Vec<serde_json::Value> {
+    let mut keys = Vec::new();
+    let mut current_id = String::new();
+    let mut fingerprint = String::new();
+    let mut uid = String::new();
+    let mut in_key = false;
+
+    let flush = |keys: &mut Vec<serde_json::Value>,
+                 current_id: &str,
+                 fingerprint: &str,
+                 uid: &str| {
+        let id = if !fingerprint.is_empty() {
+            fingerprint
+        } else {
+            current_id
+        };
+        if id.is_empty() {
+            return;
+        }
+        if keys.iter().any(|k| k.get("id").and_then(|v| v.as_str()) == Some(id)) {
+            return;
+        }
+        let label = if uid.is_empty() {
+            id.to_string()
+        } else {
+            format!("{id} — {uid}")
+        };
+        keys.push(serde_json::json!({ "id": id, "label": label }));
+    };
+
+    for raw in output.replace("\r\n", "\n").lines() {
+        let fields: Vec<&str> = raw.split(':').collect();
+        let kind = fields.first().copied().unwrap_or("");
+        if kind == "sec" || kind == "pub" {
+            if in_key {
+                flush(&mut keys, &current_id, &fingerprint, &uid);
+            }
+            current_id = fields.get(4).unwrap_or(&"").to_string();
+            fingerprint.clear();
+            uid.clear();
+            in_key = true;
+            continue;
+        }
+        if !in_key {
+            continue;
+        }
+        if kind == "fpr" && fingerprint.is_empty() {
+            fingerprint = fields.get(9).unwrap_or(&"").to_string();
+            continue;
+        }
+        if kind == "uid" && uid.is_empty() {
+            uid = fields.get(9).unwrap_or(&"").to_string();
+        }
+    }
+    if in_key {
+        flush(&mut keys, &current_id, &fingerprint, &uid);
+    }
+    keys
+}
+
+fn parse_ssh_add_public_keys(output: &str) -> Vec<serde_json::Value> {
+    let mut keys = Vec::new();
+    for raw in output.replace("\r\n", "\n").lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with("The agent has no identities") {
+            continue;
+        }
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        if parts.len() < 2 {
+            continue;
+        }
+        let id = format!("{} {}", parts[0], parts[1]);
+        if keys.iter().any(|k| k.get("id").and_then(|v| v.as_str()) == Some(id.as_str())) {
+            continue;
+        }
+        let comment = parts[2..].join(" ");
+        let label = if comment.is_empty() {
+            parts[0].to_string()
+        } else {
+            format!("{} {}", parts[0], comment)
+        };
+        keys.push(serde_json::json!({ "id": id, "label": label }));
+    }
+    keys
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub async fn dev_signing_keys(format: Option<String>) -> Result<serde_json::Value, String> {
+    run_blocking(move || {
+        let requested = format.unwrap_or_default().trim().to_lowercase();
+        let use_ssh = requested == "ssh";
+        if use_ssh {
+            // ssh-add -L prints public key material git can use as user.signingKey.
+            let output = run_probe("ssh-add", &["-L"]);
+            let available = output.is_some();
+            let keys = output
+                .as_deref()
+                .map(parse_ssh_add_public_keys)
+                .unwrap_or_default();
+            return Ok(serde_json::json!({
+                "format": "ssh",
+                "available": available,
+                "keys": keys,
+            }));
+        }
+
+        // Secret keys are the ones that can actually sign commits.
+        let output = run_probe("gpg", &["--list-secret-keys", "--with-colons"]);
+        let available = output.is_some();
+        let keys = output
+            .as_deref()
+            .map(parse_gpg_colon_keys)
+            .unwrap_or_default();
+        Ok(serde_json::json!({
+            "format": "openpgp",
+            "available": available,
+            "keys": keys,
+        }))
+    })
+    .await
+}
