@@ -1005,7 +1005,7 @@ fn run_probe(program: &str, args: &[&str]) -> Option<String> {
 }
 
 fn parse_gpg_colon_keys(output: &str) -> Vec<serde_json::Value> {
-    let mut keys = Vec::new();
+    let mut keys: Vec<serde_json::Value> = Vec::new();
     let mut current_id = String::new();
     let mut fingerprint = String::new();
     let mut uid = String::new();
@@ -1065,7 +1065,7 @@ fn parse_gpg_colon_keys(output: &str) -> Vec<serde_json::Value> {
 }
 
 fn parse_ssh_add_public_keys(output: &str) -> Vec<serde_json::Value> {
-    let mut keys = Vec::new();
+    let mut keys: Vec<serde_json::Value> = Vec::new();
     for raw in output.replace("\r\n", "\n").lines() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with("The agent has no identities") {
